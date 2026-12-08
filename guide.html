@@ -197,7 +197,7 @@ section[id] { scroll-margin-top: 16px; }
       <ol>
         <li><a href="https://github.com/hbprosper/dihiggs/blob/main/docs/dihiggs_model.pdf">docs/dihiggs_model.pdf</a>: the model step by step, from the Feynman diagrams to the systematic uncertainty (section 6).</li>
         <li><a href="https://github.com/hbprosper/dihiggs/blob/main/docs/paper/executive_summary.pdf">docs/paper/executive_summary.pdf</a>: two pages, with the main numbers.</li>
-        <li><a href="https://github.com/hbprosper/dihiggs/blob/main/docs/paper/appendix_draft.pdf">docs/paper/appendix_draft.pdf</a>: the draft paper appendix.</li>
+        <li><a href="https://github.com/hbprosper/dihiggs/blob/main/docs/paper/appendices_draft.pdf">docs/paper/appendices_draft.pdf</a>: the draft paper appendices, A on the smooth model and B on the neural-network density model.</li>
       </ol>
     </div>
     <div class="path-card">
@@ -231,7 +231,7 @@ sigma, sd = model.spectrum(theta)
   <table>
     <thead><tr><th>Model</th><th>Status</th><th>What it is</th><th>Written up in</th></tr></thead>
     <tbody>
-      <tr><td>Smooth 23&times;80 model</td><td><span class="chip ok">primary</span></td><td>Each a<sub>i</sub>(m) is a cubic spline (40 basis functions) times the threshold factor, fitted to bin integrals. Linear in its parameters, so the posterior is exactly Gaussian. <span class="path">dihiggs/smooth.py</span></td><td><a href="https://github.com/hbprosper/dihiggs/blob/main/docs/smooth/smooth_results.pdf">smooth_results.pdf</a></td></tr>
+      <tr><td>Smooth 23&times;80 model</td><td><span class="chip ok">primary</span></td><td>Each a<sub>i</sub>(m) is a cubic spline (40 basis functions) times the threshold factor, fitted to bin integrals. The smoothness prior is a random walk of the spline coefficients, anchored at 1500&nbsp;GeV where the cross section has fallen by orders of magnitude. Linear in its parameters, so the posterior is exactly Gaussian. <span class="path">dihiggs/smooth.py</span></td><td><a href="https://github.com/hbprosper/dihiggs/blob/main/docs/smooth/smooth_results.pdf">smooth_results.pdf</a></td></tr>
       <tr><td>Density network</td><td><span class="chip check">cross-check</span></td><td>A neural network for the a<sub>i</sub>(m) as densities, compared with POWHEG through bin integrals, with a weak smoothness penalty. <span class="path">HEFTDensity</span> in <span class="path">dihiggs/heftnet.py</span></td><td><a href="https://github.com/hbprosper/dihiggs/blob/main/docs/density/density_results.pdf">density_results.pdf</a></td></tr>
       <tr><td>Bin-value networks and ensembles</td><td><span class="chip old">history</span></td><td>The original <span class="path">HEFTNet</span>, which models bin contents at bin centres; seeds and bootstrap ensembles; Huber fine-tune.</td><td><a href="https://github.com/hbprosper/dihiggs/blob/main/docs/report/dihiggs_report.pdf">dihiggs_report.pdf</a></td></tr>
       <tr><td>Bayesian network, Laplace mixture</td><td><span class="chip old">history</span></td><td>HMC over the network parameters; a mixture of linearised Laplace approximations. Showed that parameter uncertainty is small and model error dominates.</td><td><a href="https://github.com/hbprosper/dihiggs/blob/main/docs/bnn/laplace_explained.pdf">laplace_explained.pdf</a></td></tr>
@@ -245,7 +245,7 @@ sigma, sd = model.spectrum(theta)
   <table>
     <thead><tr><th>Model</th><th class="num">255&ndash;555 GeV</th><th class="num">&gt; 555 GeV</th><th class="num">median per spectrum</th></tr></thead>
     <tbody>
-      <tr class="hl"><td>Smooth model</td><td class="num">1.566</td><td class="num">1.100</td><td class="num">1.078</td></tr>
+      <tr class="hl"><td>Smooth model</td><td class="num">1.567</td><td class="num">1.100</td><td class="num">1.078</td></tr>
       <tr><td>Free fit, 23 numbers per bin (the best any 23-term model can do)</td><td class="num">1.559</td><td class="num">1.105</td><td class="num">1.075</td></tr>
       <tr><td>Density network (Huber &delta; = 2, smoothness &lambda; = 10<sup>&minus;6</sup>)</td><td class="num">1.604</td><td class="num">1.102</td><td class="num">1.073</td></tr>
       <tr><td>Old bin-value network ensemble (20 networks)</td><td class="num">1.561</td><td class="num">1.121</td><td class="num">1.085</td></tr>
@@ -269,7 +269,7 @@ sigma, sd = model.spectrum(theta)
       <div class="branch">
         <div>
           <p><span class="chip ok">primary</span> <a href="https://github.com/hbprosper/dihiggs/blob/main/code/heft_smooth.ipynb">heft_smooth.ipynb</a></p>
-          <p>Fits the smooth model and its model-error coefficient &epsilon;(m). About 75 s on a laptop CPU.</p>
+          <p>Fits the smooth model and its model-error coefficient &epsilon;(m). About 90 s on a laptop CPU.</p>
           <p class="out">Writes <span class="path">runs/SMOOTH_J40/</span>.</p>
         </div>
         <div>
@@ -286,7 +286,7 @@ sigma, sd = model.spectrum(theta)
     </div></li>
     <li><span class="n">4</span><div>
       <h3>Paper figures: <span class="path">docs/paper/fig_*.py</span></h3>
-      <p>Each script makes one figure. Run them from <span class="path">docs/paper/</span>; they share <a href="https://github.com/hbprosper/dihiggs/blob/main/docs/paper/smooth_common.py">smooth_common.py</a>, which reads the smooth model and the test spectra from the repository.</p>
+      <p>Each script makes one figure. Run them from <span class="path">docs/paper/</span>; they share <a href="https://github.com/hbprosper/dihiggs/blob/main/docs/paper/smooth_common.py">smooth_common.py</a>, which reads the smooth model and the test spectra from the repository. <a href="https://github.com/hbprosper/dihiggs/blob/main/docs/paper/figs_appendices.py">figs_appendices.py</a> makes all the figures of the paper appendices and prints every number they quote; <a href="https://github.com/hbprosper/dihiggs/blob/main/docs/paper/merged_test.py">merged_test.py</a> runs the merged-bin test first.</p>
     </div></li>
   </ol>
 </section>
@@ -301,8 +301,8 @@ sigma, sd = model.spectrum(theta)
   <table>
     <thead><tr><th>Module</th><th>Status</th><th>What it provides</th></tr></thead>
     <tbody>
-      <tr><td><a class="path" href="https://github.com/hbprosper/dihiggs/blob/main/dihiggs/smooth.py">smooth.py</a></td><td><span class="chip ok">primary</span></td><td><code>SplineBasis</code>, <code>SmoothHEFT</code> (fit, load, spectrum, dsigma_dm, epsilon), <code>heft_monomials</code></td></tr>
-      <tr><td><a class="path" href="https://github.com/hbprosper/dihiggs/blob/main/dihiggs/heftnet.py">heftnet.py</a></td><td><span class="chip check">cross-check</span></td><td><code>HEFTDensity</code> (the density network, with <code>curvature_penalty</code>), the original <code>HEFTNet</code>, <code>monomials</code></td></tr>
+      <tr><td><a class="path" href="https://github.com/hbprosper/dihiggs/blob/main/dihiggs/smooth.py">smooth.py</a></td><td><span class="chip ok">primary</span></td><td><code>SplineBasis</code>, <code>SmoothHEFT</code> (fit and predict on spectra&nbsp;&times;&nbsp;bins tables; load, spectrum, dsigma_dm, coefficients, epsilon), <code>heft_monomials</code></td></tr>
+      <tr><td><a class="path" href="https://github.com/hbprosper/dihiggs/blob/main/dihiggs/heftnet.py">heftnet.py</a></td><td><span class="chip check">cross-check</span></td><td><code>HEFTDensity</code> (the density network, with <code>curvature_penalty</code>; spectrum and coefficient_integrals for any bin edges), the original <code>HEFTNet</code>, <code>monomials</code></td></tr>
       <tr><td><a class="path" href="https://github.com/hbprosper/dihiggs/blob/main/dihiggs/quadrature.py">quadrature.py</a></td><td><span class="chip check">cross-check</span></td><td>Gauss&ndash;Legendre nodes and weights in PyTorch, for the bin integrals of <code>HEFTDensity</code></td></tr>
       <tr><td><a class="path" href="https://github.com/hbprosper/dihiggs/blob/main/dihiggs/finetune.py">finetune.py</a></td><td><span class="chip check">cross-check</span></td><td>The Huber-pull fine-tune (Adam or L-BFGS), with the optional smoothness penalty</td></tr>
       <tr><td><a class="path" href="https://github.com/hbprosper/dihiggs/blob/main/dihiggs/counts.py">counts.py</a></td><td><span class="chip ok">primary</span></td><td>Recovers the exact event counts of every POWHEG spectrum (each bin is a whole number of events)</td></tr>
@@ -394,7 +394,7 @@ sigma, sd = model.spectrum(theta)
 </section>
 
 <footer>
-  Last updated 5 November 2026, after commit <span class="path">0d5ef50</span>. The repository is public; this page links to the files on GitHub.
+  Last updated 8 December 2026, after commit <span class="path">5647400</span>. The repository is public; this page links to the files on GitHub.
 </footer>
 </main>
 </div>
@@ -407,13 +407,17 @@ sigma, sd = model.spectrum(theta)
     ['The model and the paper', [
       ['docs/dihiggs_model.pdf', 'The model step by step: physics, data, the smooth model, the fit, and the systematic uncertainty (model-error term).', 'ok', 'start overview systematic'],
       ['docs/paper/executive_summary.pdf', 'Two-page summary with the main numbers and a map of the notes.', 'ok', 'summary'],
-      ['docs/paper/appendix_draft.pdf', 'Draft paper appendix: the model of the spectrum and its uncertainty.', 'ok', 'paper'],
+      ['docs/paper/appendices_draft.pdf', 'Draft paper appendices: A, the smooth model; B, the neural-network density model.', 'ok', 'paper appendix'],
+      ['docs/paper/appendices_plan.pdf', 'Plan for the two appendices.', 'plan', 'paper appendix'],
       ['docs/paper/all_test_spectra.pdf', 'All 1,000 test spectra against the smooth model (50 pages).', 'ok', 'figures spectra'],
       ['docs/theory.pdf', 'LHC Higgs Working Group note (arXiv:2304.01968): the 23-term form of the HEFT cross section.', 'ok', 'theory monomials reference']
     ]],
     ['The smooth model (primary)', [
       ['docs/smooth/smooth_plan.pdf', 'Plan: splines times the threshold factor, fitted to bin integrals, smoothness set by the evidence.', 'plan', 'spline evidence'],
       ['docs/smooth/smooth_results.pdf', 'Results: accuracy, calibration, the merged-bin test, the edge bins, sensitivity.', 'ok', 'spline merged-bin'],
+      ['docs/smooth/gaussian_evidence.pdf', 'Gaussian likelihood times Gaussian prior, step by step: the exact posterior, the evidence, MacKay\'s update, and why the prior is anchored at 1500 GeV.', 'ok', 'posterior evidence mackay prior derivation'],
+      ['docs/smooth/matrix_form_plan.pdf', 'Plan: the code in matrix form, with the data as spectra x bins tables.', 'plan', 'tables code'],
+      ['docs/smooth/bayes_lambda_plan.pdf', 'Plan for checking that setting the smoothness strengths by the evidence (empirical Bayes) leaves the uncertainties unchanged.', 'plan', 'empirical bayes lambda kass steffey'],
       ['docs/smooth/literature_review.pdf', 'What exists in the literature, and what is new here.', 'ok', 'literature references']
     ]],
     ['The systematic uncertainty', [
@@ -436,6 +440,11 @@ sigma, sd = model.spectrum(theta)
       ['docs/bnn/bnn_run1.pdf', 'Bayesian network, runs 1 to 3 (also bnn_run2.pdf, bnn_run3.pdf).', 'old', 'bnn hmc results'],
       ['docs/bnn/bnn_plan2.pdf', 'Why the Bayesian bands were narrow, and the Laplace mixture.', 'old', 'bnn laplace diagnosis'],
       ['docs/bnn/laplace_explained.pdf', 'The Laplace mixture explained for colleagues.', 'old', 'laplace']
+    ]],
+    ['Code listings', [
+      ['docs/code/code_smooth.pdf', 'Listing of dihiggs/smooth.py with line numbers.', 'ok', 'code listing smooth'],
+      ['docs/code/code_heftnet.pdf', 'Listing of dihiggs/heftnet.py.', 'ok', 'code listing network'],
+      ['docs/code/code_quadrature.pdf', 'Listing of dihiggs/quadrature.py.', 'ok', 'code listing quadrature']
     ]],
     ['Working on the GPU cluster', [
       ['docs/remote_gpu.pdf', 'SSH tunnels, JupyterLab and TensorBoard on the remote GPU machine.', 'ok', 'gpu cluster ssh jupyter tensorboard']

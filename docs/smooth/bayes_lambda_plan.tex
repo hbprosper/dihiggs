@@ -199,4 +199,13 @@ laptop CPU, to be confirmed by timing first.
   $(\bh,H^{-1})$, which the file format already allows. Agreed?
 \end{description}
 
+\section*{Note added on December 8, 2026}
+
+Since this plan was written the prior has changed: the ridge term is gone, and the walk of each function's
+coefficients is anchored at 1500~GeV by two extra rows of $D$ ($\det Q = 1$; see \file{gaussian_evidence.pdf}). Each
+function now has 40 penalised directions instead of 38, so the joint maximum of the aside in \S1 becomes
+$\lambda_i = 40/\bh_i\T Q\bh_i$, the evidence maximum is unchanged in form, $\gamma_i/\bh_i\T Q\bh_i$, and the effective
+number of parameters is $\sum_i\gamma_i \approx 640$ of 920. The plan itself is unaffected; the check would be run on
+the refitted model.
+
 \end{document}

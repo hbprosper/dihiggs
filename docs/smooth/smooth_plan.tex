@@ -380,4 +380,25 @@ All of it runs on a laptop CPU in minutes; nothing needs the 5090.
 \end{enumerate}
 \end{keyidea}
 
+\section*{Note added on December 8, 2026: the ridge term}
+
+Eq.~(\ref{eq:prior}) has one ridge strength $\lambda_0$, common to all 23 functions. The code
+(\file{dihiggs/smooth.py}) uses instead one ridge per function,
+\[
+\Lambda_i = \lambda_i Q + r_i I, \qquad r_i = 10^{-10}\times\text{the mean diagonal element of
+function $i$'s block of } \Phi^{\mathsf T}W\Phi ,
+\]
+because the 23 functions differ in scale by many orders of magnitude, so that no single
+$\lambda_0$ is negligible for all of them. The ridge does not affect any result: the posterior
+mean and covariance have finite limits as $r_i\to0$ (the data fix the constant and linear trends
+that the curvature penalty leaves free), and in the evidence it contributes only the constant
+$\ln r_i$ per function, which does not depend on $\lambda_i$ and so does not move the maximum.
+See \file{gaussian_evidence.pdf}.
+
+\emph{Later the same day} the ridge was replaced altogether: $D$ was made square by two rows that anchor the walk at
+the high-mass end, $\beta_{i,40}$ and $\beta_{i,39} - 2\beta_{i,40}$ (level and slope zero at 1500~GeV within
+$1/\sqrt{\lambda_i}$), so that $\det Q = 1$ and the prior is proper with no other term. The physics reason, and the
+comparison with the ridge (the same accuracy and calibration on the test spectra), are in
+\file{gaussian_evidence.pdf}, section ``Why the prior must be proper: the walk anchored at 1500~GeV''.
+
 \end{document}

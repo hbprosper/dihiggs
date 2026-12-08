@@ -87,7 +87,7 @@ accurate.
  & \multicolumn{2}{c}{mean $-2\ln\lambda$ per bin} & median \\
  & 255--555 GeV & $>555$ GeV & per spectrum \\
 \midrule
-smooth model (appendix~\ref{app:A}) & 1.566 & 1.100 & 1.078 \\
+smooth model (appendix~\ref{app:A}) & 1.567 & 1.100 & 1.078 \\
 free fit (benchmark)                & 1.559 & 1.105 & 1.075 \\
 neural-network density model        & 1.604 & 1.102 & 1.073 \\
 \bottomrule
@@ -145,7 +145,7 @@ in entirely different ways need the same model-error term: it is a property of t
 255 to 1455~GeV, at the 1,000 test points, the network's $d\sigma/dm_{hh}$ differs from the smooth model's by a median of 0.31\%
 (0.19\% below 555~GeV), and equally at the bin centres (0.30\%) and between them (0.32\%); 90\% of the differences lie within the
 smooth model's total $\pm1\sigma$ (fit uncertainty and model-error term) and 98\% within $\pm2\sigma$.
-Just above threshold the agreement is weaker. Below 350~GeV the median difference is 0.41\%, comparable to the smooth
+Just above threshold the agreement is weaker. Below 350~GeV the median difference is 0.40\%, comparable to the smooth
 model's total uncertainty there (a median 0.54\% of the density), and 85\% of the differences lie within $\pm2\sigma$.
 There the differences oscillate on the scale of the bin width while the bin integrals agree (figure~\ref{fig:B:density}):
 the data determine the bin integrals but not the shape of the density on scales finer than a bin, and each model fills
@@ -166,7 +166,7 @@ edges.}
 \paragraph{Inside a bin.} Trained on the 30~GeV bins of appendix~\ref{app:A:validation} with the same procedure, the
 network predicts the split of each 30~GeV bin into its two 15~GeV halves at least as well as the smooth model
 (figure~\ref{fig:B:merged}): the $\chi^2$ per pair is 1.06 on average between 360 and 555~GeV (smooth model 1.17), and
-4.7, 2.7 and 3.3 in the first three pairs (smooth model 11, 3.9 and 4.1). Trained on the 15~GeV bins, the two models
+4.7, 2.7 and 3.3 in the first three pairs (smooth model 5.9, 3.9 and 4.3). Trained on the 15~GeV bins, the two models
 predict the split equally well.
 
 \begin{figure}[!htbp]

@@ -91,10 +91,15 @@ maximum-likelihood fit.
 \paragraph{Smoothness prior.} For each function we use a Gaussian prior on the second differences of its
 coefficients~\cite{Eilers:1996},
 \begin{equation}
-  -\ln\pi(\boldsymbol\beta_i\mid\lambda_i) = \tfrac12\lambda_i\sum_{j=3}^{J}\big(\beta_{ij} - 2\beta_{i,j-1} +
-  \beta_{i,j-2}\big)^2 + \text{const},
+  -\ln\pi(\boldsymbol\beta_i\mid\lambda_i) = \tfrac12\lambda_i\sum_{j=3}^{J+2}\big(\beta_{ij} - 2\beta_{i,j-1} +
+  \beta_{i,j-2}\big)^2 + \text{const}, \qquad \beta_{i,J+1} = \beta_{i,J+2} = 0,
 \end{equation}
-plus a negligible ridge term, the discrete analogue of a penalty on the curvature $\int (a_i'')^2\,dm$. The
+the discrete analogue of a penalty on the curvature $\int (a_i'')^2\,dm$: the coefficients perform a random walk
+whose changes of slope have variance $1/\lambda_i$. The two terms with $j > J$ anchor the walk at the upper end,
+1500~GeV, where they set the level and slope of each function to zero within the same $1/\sqrt{\lambda_i}$. This
+makes the prior proper, and it is what the physics leads one to expect: because the gluon luminosity falls steeply,
+the cross section and each of its terms are close to zero there on their own scale (the SM $d\sigma/dm_{hh}$ at
+1455~GeV is $5\times10^{-4}$ of its peak value). At threshold, by contrast, the coefficients are largest. The
 23 strengths $\lambda_i$ are chosen by maximising the evidence~\cite{MacKay:1992}, which is available in
 closed form because the model is linear.
 
@@ -104,7 +109,7 @@ covariance $H^{-1}$, where $H = \Phi^{\mathsf T}W\Phi + \Lambda$, $\Phi$ is the 
 eq.~(\ref{eq:A:linear}), $W$ the diagonal matrix of inverse variances and $\Lambda$ the prior precision.
 Because the monomials and the bins factorise, $\Phi^{\mathsf T}W\Phi = \sum_k S_k\otimes\boldsymbol
 I_k\boldsymbol I_k^{\mathsf T}$ with $S_k = \sum_s w_{sk}\boldsymbol C_s\boldsymbol C_s^{\mathsf T}$, and the
-whole fit takes about a minute on a laptop. The data determine about 600 of the 920 parameter
+whole fit takes about a minute on a laptop. The data determine about 640 of the 920 parameter
 combinations; the prior fixes the rest. Predictions for any binning, the density at any $m_{hh}$, the
 coefficient functions and the correlations between bins all follow from $\hat{\boldsymbol\beta}$ and
 $H^{-1}$. The \emph{fit uncertainty} of a bin is small, a median 2.9\% of the Poisson noise of a POWHEG
@@ -185,7 +190,7 @@ linearly (eq.~(\ref{eq:A:syst}), adopted) and in quadrature. Each was determined
  & \multicolumn{2}{c}{mean $-2\ln\lambda$ per bin} & median \\
  & 255--555 GeV & $>555$ GeV & per spectrum \\
 \midrule
-smooth model                 & 1.566 & 1.100 & 1.078 \\
+smooth model                 & 1.567 & 1.100 & 1.078 \\
 free fit (benchmark)         & 1.559 & 1.105 & 1.075 \\
 \bottomrule
 \end{tabular}
@@ -215,7 +220,7 @@ determined on the held-out bins.}
 \end{table}
 
 \paragraph{Accuracy.} The smooth model reaches the floor set by the free fit: the mean $-2\ln\lambda$ per bin is
-1.566 below and 1.100 above 555~GeV (table~\ref{tab:A:accuracy}, figure~\ref{fig:A:accuracy}). The excess over 1 is
+1.567 below and 1.100 above 555~GeV (table~\ref{tab:A:accuracy}, figure~\ref{fig:A:accuracy}). The excess over 1 is
 the departure described in section~\ref{app:A:syst}, largest just above threshold and for the most cancelling
 spectra. Figure~\ref{fig:A:spectra} shows three test spectra, one for each degree of cancellation.
 
@@ -247,10 +252,10 @@ the pull with the total uncertainty (filled) and without the model-error term (o
 \paragraph{Inside a bin.} To test the model as a density, we fitted it to the training spectra merged into 30~GeV
 bins (pairs of 15~GeV bins, whose counts add) and predicted the 15~GeV bins of the test spectra. The measure is the
 $\chi^2$ of the difference between the two halves of each pair, in units of its Poisson noise. Above about 360~GeV the
-model predicts the split within the noise ($\chi^2$ per pair 1.17 on average between 360 and 555~GeV, at most 1.31;
+model predicts the split within the noise ($\chi^2$ per pair 1.17 on average between 360 and 555~GeV, at most 1.30;
 figure~\ref{fig:A:merged}), as well as the model fitted to the 15~GeV bins does; the free fit, which can only give
 each half the same value, gives 7.9 on average there and up to 34 just above threshold. In the first three pairs,
-255--345~GeV, the $\chi^2$ is 11, 3.9 and 4.1: the threshold rise has structure on scales finer than 30~GeV, which
+255--345~GeV, the $\chi^2$ is 5.9, 3.9 and 4.3: the threshold rise has structure on scales finer than 30~GeV, which
 30~GeV bins do not fully determine.
 
 \begin{figure}[!htbp]
@@ -264,8 +269,9 @@ fitted to the 15~GeV bins.}
 \end{figure}
 
 \paragraph{The edges.} The POWHEG spectra also contain the bins 240--255 and 1455--1500~GeV, not used in the fit.
-Summed over the test spectra, the model predicts the first 7\% high (with the factor $\phi$; 55\% high without it).
-Above 1455~GeV the splines are fixed by the prior alone and the extrapolation is unreliable. The model should be used
+Summed over the test spectra, the model predicts the first 8\% high (with the factor $\phi$; 49\% high without it).
+Above 1455~GeV the functions are set mainly by the prior, which takes them towards zero at 1500~GeV, and the
+extrapolation is unreliable: it predicts the 1455--1500~GeV bin 38\% low. The model should be used
 on 250--1455~GeV only.
 
 \subsection{The coefficient functions}
@@ -273,7 +279,7 @@ on 250--1455~GeV only.
 
 Figure~\ref{fig:A:coefficients} shows the 23 functions with their exact $\pm1\sigma$ bands. They are smooth and defined
 at every $m_{hh}$. The functions whose monomials are small or nearly degenerate over the sampled $\theta$,
-$a_{16}$--$a_{20}$, are the least well determined (median relative uncertainty 21--74\%); their uncertainties are
+$a_{16}$--$a_{20}$, are the least well determined (median relative uncertainty 20--70\%); their uncertainties are
 exact and propagate correctly into every prediction.
 
 \begin{figure}[p]

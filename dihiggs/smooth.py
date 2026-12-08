@@ -30,6 +30,14 @@
 # EXACTLY Gaussian: mean beta_hat, precision matrix H. Nothing is sampled
 # and nothing is approximated.
 #
+# The prior on each function's coefficients is a random walk in j: the
+# second differences beta_ij - 2 beta_i,j-1 + beta_i,j-2 are independent
+# Gaussians of variance 1/lam_i (a penalty on the curvature). The walk is
+# anchored at the high-mass end, m = 1500 GeV, where the cross section has
+# fallen by orders of magnitude: there the level and the slope of each
+# function are taken to be zero within the same 1/sqrt(lam_i) (see
+# SmoothHEFT.__init__). This makes the prior proper with no other term.
+#
 # The data are given as tables too: T [S, K] the cross sections, their
 # variances [S, K], and a table `use` [S, K] of True/False saying which
 # cells enter the fit (False cells get weight zero).
@@ -48,7 +56,8 @@
 #
 # P. Bhat, N. De Filippis, K.F. Johnson, H.B. Prosper, R. Starnes
 # Created: Sat Oct 31 2026
-# Updated: Tue Dec 08 2026 HBP: data as spectra x bins tables; simpler code
+# Updated: Tue Dec 08 2026 HBP: data as spectra x bins tables; simpler code;
+#          the walk anchored at 1500 GeV replaces the ridge term
 # ----------------------------------------------------------------------------
 import numpy as np
 from scipy.interpolate import BSpline
@@ -165,9 +174,6 @@ class SmoothHEFT:
     ---------
     basis      : a SplineBasis.
     n_coeffs   : number of monomials C_i (23 for HEFT).
-    ridge      : a tiny ridge term, relative to the data curvature of each
-                 function, that makes the prior proper (the curvature
-                 penalty does not penalise straight lines).
 
     Typical use (tables: one row per spectrum, one column per bin)
     -----------
@@ -175,18 +181,39 @@ class SmoothHEFT:
         model.fit_poisson(C, I, T, q, use=use)   # C [S, 23], I [K, J], T [S, K], q [S]
         F, V = model.predict(C_new, I_new)       # bin cross sections and variances, [S', K']
     '''
-    def __init__(self, basis, n_coeffs=23, ridge=1e-10):
+    def __init__(self, basis, n_coeffs=23):
         self.basis, self.n, self.J = basis, n_coeffs, basis.J
         self.P = n_coeffs * basis.J
         J = basis.J
 
-        # second differences of the coefficients, [J-2, J], and the
-        # curvature penalty Q = D^T D, of rank J-2
-        D = np.diff(np.eye(J), n=2, axis=0)
-        self.Q = D.T @ D
-        self.rank_Q = J - 2
+        # The prior penalises lam_i |D beta_i|^2. Its first J-2 rows are the
+        # second differences of the coefficients, the discrete analogue of the
+        # curvature a_i''. On their own they leave a constant and a linear
+        # trend in j free (zero second differences), so the prior would be
+        # flat along them (improper: det Q = 0).
+        D = np.diff(np.eye(J), n=2, axis=0)            # [J-2, J]
 
-        self.ridge = ridge
+        # Two more rows make D square: the second differences that continue
+        # the walk past the end with beta_{J+1} = beta_{J+2} = 0, i.e.
+        # beta_J and beta_{J-1} - 2 beta_J. They say that at m = 1500 GeV the
+        # level and the slope of each function are zero within the same
+        # 1/sqrt(lam_i) that limits the change of slope from one coefficient
+        # to the next. That is what the physics expects: above ~1 TeV the
+        # gluon luminosity makes the cross section fall by orders of
+        # magnitude (the SM d sigma/dm at 1455 GeV is 5e-4 of its peak), so
+        # at 1500 GeV the functions are close to zero on their own scale
+        # (fitted level and slope: a median 0.1% and 0.2% of the largest
+        # coefficient, i.e. 0.06 and 0.09 prior standard deviations). At
+        # threshold, by contrast, the coefficients are largest, so the walk
+        # must not be anchored there.
+        end = np.zeros((2, J))
+        end[0, J - 1] = 1.0                            # beta_J
+        end[1, J - 2], end[1, J - 1] = 1.0, -2.0       # beta_{J-1} - 2 beta_J
+        D = np.vstack([D, end])                        # [J, J], full rank (|det D| = 1)
+
+        self.Q = D.T @ D                               # full rank: the prior is proper
+        self.rank_Q = J
+
         self.lam = None                                # one strength per function
 
     # ------------------------------------------------------------------------
@@ -217,11 +244,11 @@ class SmoothHEFT:
         return G, h
 
     def _prior(self, lam):
-        # block-diagonal prior precision: lam_i Q + ridge_i I for function i
+        # block-diagonal prior precision: lam_i Q for function i
         L = np.zeros((self.P, self.P))
         for i in range(self.n):
             b = slice(i * self.J, (i + 1) * self.J)
-            L[b, b] = lam[i] * self.Q + self.ridge_i[i] * np.eye(self.J)
+            L[b, b] = lam[i] * self.Q
         return L
 
     def _solve(self):
@@ -270,10 +297,9 @@ class SmoothHEFT:
 
         self.G, self.h = self._data_terms()
 
-        # the scale of each function's block of G sets the ridge
+        # the scale of each function's block of G, for the starting strengths
         diagG = np.diag(self.G).reshape(self.n, self.J)
         scale = diagG.mean(axis=1)
-        self.ridge_i = self.ridge * scale
 
         if lam is not None:
             self.lam = np.asarray(lam, np.float64)
@@ -365,8 +391,9 @@ class SmoothHEFT:
     # ------------------------------------------------------------------------
     def gamma(self):
         '''
-        For each function i, the number of curvature directions determined by
-        the data: gamma_i = rank(Q) - lam_i tr(Q H^{-1}_ii). The evidence is
+        For each function i, the number of directions of its coefficients
+        determined by the data rather than by the prior:
+        gamma_i = rank(Q) - lam_i tr(Q H^{-1}_ii), rank(Q) = J. The evidence is
         maximal when lam_i = gamma_i / (beta_i^T Q beta_i) (MacKay 1992).
         '''
         Hinv = self.H_inverse()

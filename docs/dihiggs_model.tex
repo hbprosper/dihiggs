@@ -107,7 +107,7 @@ the 23-term form that the theory says they must have
     0.28\% at 600~GeV, 3.7\% at 1.45~TeV (three parameters in all).
   \item \textbf{Validation} on 1,000 independent spectra. The accuracy equals that of the
     best possible model of the 23-term form (likelihood-ratio statistic $-2\ln\lambda$ per bin
-    1.566 below and 1.100 above 555~GeV). With the systematic included, the pulls have
+    1.567 below and 1.100 above 555~GeV). With the systematic included, the pulls have
     standard deviation 1.004 and are calibrated at every degree of cancellation.
 \end{enumerate}
 \end{keyidea}
@@ -422,7 +422,7 @@ knot vector is \emph{clamped}: each end point is repeated three more times. As a
 velocity in the $hh$ rest frame, $\phi = \sqrt{1-4m_h^2/m^2}$, and so does $d\sigma/d\mhh$.
 Building $\phi$ in leaves the splines only the smooth remainder to describe. Within
 255--1455~GeV the factor hardly changes the fit. Below 255~GeV it is decisive: predicting the
-unused 240--255~GeV bin, the model with $\phi$ is 8\% high, the model without it 55\% high.
+unused 240--255~GeV bin, the model with $\phi$ is 8\% high, the model without it 49\% high.
 
 \begin{figure}[!htb]
 \centering
@@ -470,7 +470,7 @@ total & 946 & \\
 \bottomrule
 \end{tabular}
 \end{center}
-The data determine about 602 of the 920 linear combinations of the $\beta_{ij}$ (the
+The data determine about 640 of the 920 linear combinations of the $\beta_{ij}$ (the
 ``number of well-determined parameters'' $\gamma$~\cite{mackay}). The rest are fixed by the
 smoothness prior. For comparison, \code{HEFTNet} has 3,944 parameters and the free fit 1,840.
 
@@ -504,11 +504,18 @@ $+0.06$ and s.d.\ 0.97).
 For each function $i$, a Gaussian prior on the second differences of its coefficients (a
 ``P-spline''~\cite{eilers}):
 \begin{equation}
-  -\ln\pi(\bbeta_i\mid\lambda_i) = \tfrac12\lambda_i\sum_{j=3}^{J}
-  \big(\beta_{ij} - 2\beta_{i,j-1} + \beta_{i,j-2}\big)^2 + \text{(negligible ridge)} + \text{const}.
+  -\ln\pi(\bbeta_i\mid\lambda_i) = \tfrac12\lambda_i\sum_{j=3}^{J+2}
+  \big(\beta_{ij} - 2\beta_{i,j-1} + \beta_{i,j-2}\big)^2 + \text{const},
+  \qquad \beta_{i,J+1} = \beta_{i,J+2} = 0 .
 \end{equation}
-This is the discrete analogue of a penalty on the curvature $\int (a_i'')^2\,dm$. Straight lines
-are not penalised. The 23 strengths $\lambda_i$, one per function because the functions
+This is the discrete analogue of a penalty on the curvature $\int (a_i'')^2\,dm$: the
+coefficients perform a random walk whose changes of slope have variance $1/\lambda_i$. The two
+terms with $j > J$ anchor the walk at 1500~GeV, where they set each function's level and slope
+to zero within the same $1/\sqrt{\lambda_i}$. This makes the prior proper, and it is what the
+physics leads one to expect: the gluon luminosity falls so steeply that at 1500~GeV the cross
+section and each of its terms are close to zero on their own scale (the SM $d\sigma/dm_{hh}$ at
+1455~GeV is $5\times10^{-4}$ of its peak). At threshold, by contrast, the coefficients are
+largest (\file{docs/smooth/gaussian_evidence.pdf}). The 23 strengths $\lambda_i$, one per function because the functions
 differ by orders of magnitude in size, are chosen by maximising the evidence
 $p(\boldsymbol t\mid\boldsymbol\lambda)$ with MacKay's fixed-point updates~\cite{mackay}.
 Because the model is linear, the evidence is available in closed form.
@@ -594,7 +601,7 @@ an observed count $n$ is the likelihood-ratio statistic
 \end{equation}
 For a correct prediction it follows, asymptotically, a $\chi^2$ distribution with one degree
 of freedom (Wilks). No parameter is fitted to the test spectra, so its mean per bin should be 1.
-On the 1,000 test spectra it is 1.566 between 255 and 555~GeV and 1.100 above, for the smooth
+On the 1,000 test spectra it is 1.567 between 255 and 555~GeV and 1.100 above, for the smooth
 model. For the \emph{free fit} (23 independent numbers per bin, the best that any model of the
 form \cref{eq:factorised} can do) it is 1.559 and 1.105. For the network ensemble it is 1.561
 and 1.121 (\cref{tab:accuracy}). Three very different models reach the same floor. The excess
@@ -875,7 +882,7 @@ function describing the simulator's own inadequacy.
  & \multicolumn{2}{c}{mean $-2\ln\lambda$ per bin} & median & parameters\\
 model & 255--555 GeV & $>555$ GeV & per spectrum & \\
 \midrule
-\textbf{smooth model} & \textbf{1.566} & \textbf{1.100} & \textbf{1.078} & 946\\
+\textbf{smooth model} & \textbf{1.567} & \textbf{1.100} & \textbf{1.078} & 946\\
 free fit per bin (benchmark) & 1.559 & 1.105 & 1.075 & 1,840\\
 network ensemble (cross-check) & 1.561 & 1.121 & 1.085 & $20\times3{,}944$\\
 \bottomrule
@@ -900,7 +907,8 @@ noise only. The common excess below 555~GeV is the systematic of \cref{sec:syste
   \item \textbf{Sensitivity.} $J = 30$, 40 and 60 give the same accuracy and calibration to within
     0.01; the evidence prefers $J = 40$.
   \item \textbf{Range.} Predicting the unused bins, 240--255~GeV comes out 8\% high, while
-    1455--1500~GeV is unreliable (the splines there are fixed by the prior alone). \textbf{Use the
+    1455--1500~GeV is unreliable (38\% low: the functions there are set mainly by the prior, which takes
+    them towards zero at 1500~GeV). \textbf{Use the
     model on 250--1455~GeV only.}
   \item \textbf{The coefficient functions} (\cref{fig:coefficients}) are smooth, with exact
     bands, and agree with the networks except for the least constrained ones. $a_{16}$--$a_{20}$,

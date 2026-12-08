@@ -33,7 +33,7 @@
 \title{\textbf{Gaussian likelihood $\times$ Gaussian prior}\\[4pt]
 \large The posterior, the evidence and the choice of $\lambda_i$ in the smooth model, step by step}
 \author{P.~Bhat, N.~De~Filippis, K.F.~Johnson, H.B.~Prosper, R.~Starnes}
-\date{Working note, November 18, 2026}
+\date{Working note, November 18, 2026; updated December 8, 2026 (the prior is now anchored at 1500~GeV, \S\ref{sec:proper})}
 
 \begin{document}
 \maketitle
@@ -247,32 +247,56 @@ evidence balances the two. (The identity follows from $H = \Lambda(I + \Lambda^{
 $\det(AB) = \det A\det B$.)
 \end{aside}
 
-\section{Why the prior must be proper, and the ridge term}
+\section{Why the prior must be proper: the walk anchored at 1500 GeV}\label{sec:proper}
 
 In the smooth model the prior is block diagonal, one $40\times40$ block per coefficient function $a_i$:
 \begin{equation}
-\Lambda_i = \lambda_i Q + r_i I,\qquad Q = D\T D,
+\Lambda_i = \lambda_i Q,\qquad Q = D\T D .
 \end{equation}
-where $D$ is the $38\times40$ second-difference matrix, so $\bb_i\T Q\,\bb_i = \sum_j(\beta_{ij}-2\beta_{i,j-1}+\beta_{i,j-2})^2$.
-$Q$ has rank 38: its null space is spanned by $\beta_{ij} = 1$ and $\beta_{ij} = j$ (constant and linear in the index),
-whose second differences vanish.
+\paragraph{Second differences alone are not enough.} The first 38 rows of $D$ are the second differences,
+$\beta_{ij}-2\beta_{i,j-1}+\beta_{i,j-2}$ ($j = 3,\dots,40$): the prior is a random walk whose \emph{changes of
+slope} are independent with variance $1/\lambda_i$. With these rows only, $Q$ has rank 38. Its null space is spanned
+by $\beta_{ij} = 1$ and $\beta_{ij} = j$, constant and linear in the index, whose second differences vanish: the
+walk's starting level and slope are left free.
 
-\begin{watch}[Without the ridge ($r_i = 0$)]
+\begin{watch}[With only the 38 second differences]
 $\det\Lambda_i = 0$, so the prior \eqref{eq:prior} cannot be normalised (along the two null directions it is flat over
 an infinite range), and $\tfrac12\ln\det\Lambda = -\infty$ in \eqref{eq:evidence}. The evidence is undefined.
 \end{watch}
 
-\noindent With the ridge, let $q_1,\dots,q_{38} > 0$ be the nonzero eigenvalues of $Q$. The eigenvalues of
-$\Lambda_i$ are $\lambda_i q_k + r_i$ and $r_i$ (twice), so for $r_i\ll\lambda_i q_k$,
+\paragraph{Two more rows.} $D$ is completed to a square matrix by the two second differences that continue the walk
+past the last coefficient with $\beta_{i,41} = \beta_{i,42} = 0$:
 \begin{equation}
-\ln\det\Lambda_i = \sum_{k=1}^{38}\ln(\lambda_i q_k + r_i) + 2\ln r_i
-\;\approx\; 38\ln\lambda_i + \sum_k\ln q_k + 2\ln r_i .
+\text{row 39: } \beta_{i,40}, \qquad \text{row 40: } \beta_{i,39} - 2\beta_{i,40} .
 \end{equation}
-Only $38\ln\lambda_i$ depends on $\lambda_i$; the term $2\ln r_i$ is a constant that cancels when two values of
-$\lambda_i$ are compared. So the ridge makes the evidence finite without moving its maximum. In the code
-$r_i = 10^{-10}\times$ the mean diagonal element of function $i$'s block of $G$ (\code{ridge\_i}). Dropping the
-infinite factor and keeping the product of the 38 nonzero eigenvalues (a ``pseudo-determinant'', as in REML
-smoothing) gives the same $\lambda_i$.
+They say that at the upper end, $m_{hh} = 1500$~GeV, the level and the slope of the walk are zero within the same
+$1/\sqrt{\lambda_i}$ that limits each change of slope. $D$ is then $40\times40$ with $|\det D| = 1$, so $\det Q = 1$,
+\begin{equation}
+\ln\det\Lambda_i = 40\ln\lambda_i ,
+\end{equation}
+and the prior is proper with nothing else added.
+
+\begin{aside}[Why the high-mass end, and not the threshold]
+The two rows are an assumption about where the walk ends, so they must be placed where the physics fixes the answer.
+At high mass it does: the gluon--gluon luminosity falls steeply with $m_{hh}$, so the cross section falls by orders of
+magnitude above its peak (for the SM, $d\sigma/dm_{hh}$ at 1455~GeV is $5\times10^{-4}$ of its value at the peak near
+390~GeV), and so do the individual terms $a_i$ (at 1455~GeV, a median $2\times10^{-3}$ of their largest value, at most 6\%).
+Even terms whose partonic cross sections grow with $\hat s$, such as those of the gluon contact interactions, fall,
+because the luminosity falls faster. At 1500~GeV each
+function and its slope are therefore close to zero on the function's own scale. The fit agrees: the fitted level and
+slope rows are a median 0.06 and 0.09 prior standard deviations. At threshold the opposite holds: there the spline
+part $a_i/\phi$ is \emph{largest} (the matrix element is finite at $2m_h$ while $\phi\to0$), $\beta_{i1}$ is the
+largest coefficient of every function, and anchoring the walk there at zero would contradict the data by some
+70 prior standard deviations.
+\end{aside}
+
+\paragraph{What it replaced.} Until December 8 the code used $\Lambda_i = \lambda_i Q_{38} + r_iI$ with a tiny ridge
+$r_i$ ($10^{-10}$ of the data's curvature). Then $\ln\det\Lambda_i \approx 38\ln\lambda_i + \text{const} + 2\ln r_i$:
+the ridge made the evidence finite, and $2\ln r_i$ is a constant that does not move its maximum; in the limit
+$r_i\to0$ this is the ``pseudo-determinant'' of REML smoothing. The ridge left the absolute $\ln Z$ dependent on an
+arbitrary number; the anchored walk does not. On the test spectra the two priors give the same accuracy and
+calibration ($-2\ln\lambda$ per bin 1.567 against 1.566 below 555~GeV, 1.100 above; identical pulls); the strengths
+$\lambda_i$ change by a median 9\%, because each function now has 40 penalised directions instead of 38.
 
 \section{Maximising the evidence: MacKay's update}
 
@@ -298,20 +322,19 @@ theorem'').
 \paragraph{The determinant terms.} By \eqref{eq:dlogdet},
 \begin{equation}
 \frac{\partial}{\partial\lambda_i}\tfrac12\ln\det\Lambda = \tfrac12\mathrm{tr}(\Lambda_i^{-1}Q)
- = \tfrac12\sum_{k=1}^{38}\frac{q_k}{\lambda_i q_k + r_i}\approx\frac{38}{2\lambda_i},\qquad
+ = \tfrac12\mathrm{tr}\big(\lambda_i^{-1}I\big) = \frac{40}{2\lambda_i},\qquad
 \frac{\partial}{\partial\lambda_i}\tfrac12\ln\det H = \tfrac12\mathrm{tr}\big[(H^{-1})_{ii}\,Q\big],
 \end{equation}
-where $(H^{-1})_{ii}$ is block $i$ of the posterior covariance. The null directions of $Q$ contribute nothing to
-either trace.
+where $(H^{-1})_{ii}$ is block $i$ of the posterior covariance.
 
 \paragraph{The stationarity condition.} Setting $\partial\ln p/\partial\lambda_i = 0$ and multiplying by $2\lambda_i$:
 \begin{equation}
-\lambda_i\,\bh_i\T Q\,\bh_i = \underbrace{38 - \lambda_i\,\mathrm{tr}\big[(H^{-1})_{ii}Q\big]}_{\equiv\;\gamma_i}
+\lambda_i\,\bh_i\T Q\,\bh_i = \underbrace{40 - \lambda_i\,\mathrm{tr}\big[(H^{-1})_{ii}Q\big]}_{\equiv\;\gamma_i}
 \qquad\Longrightarrow\qquad
 \boxed{\;\lambda_i = \frac{\gamma_i}{\bh_i\T Q\,\bh_i}\;}
 \end{equation}
 This is not a closed-form solution, since $\gamma_i$ and $\bh$ depend on $\lambda_i$; \code{fit} iterates it (with
-damping in $\ln\lambda_i$) to the fixed point. \code{gamma()} computes $\gamma_i$ and \code{rank\_Q} is the 38.
+damping in $\ln\lambda_i$) to the fixed point. \code{gamma()} computes $\gamma_i$ and \code{rank\_Q} is the 40.
 
 \begin{aside}[What $\gamma_i$ counts]
 Take the simplest case, $\Lambda = \lambda I$, and let $g_k$ be the eigenvalues of $G$. Then
@@ -323,14 +346,14 @@ $\gamma$ well-determined components, $\bh\T\bh/\gamma$, i.e.\ the prior's width 
 actually measured.
 \end{aside}
 
-\begin{watch}[A correction for appendix A.3]
-In the smooth model $\gamma_i$ counts only the 38 \emph{penalised} directions of function $i$, because the trace
-runs over the range of $Q$. The fitted model has $\sum_i\gamma_i = 602$ (\file{runs/SMOOTH_J40/summary.json}), out of
-$23\times38 = 874$ penalised directions. The $23\times2 = 46$ null directions (the constant and linear trends) are
-not penalised at all, so the data determine them too, and the effective number of parameters is
-$\approx 602 + 46 = 648$ of 920. Appendix A.3 says ``the data determine about 600 of the 920 parameter
-combinations''; it should say about 650.
-\end{watch}
+\begin{aside}[The effective number of parameters of the smooth model]
+With the anchored walk every direction of every function is penalised, so $\gamma_i$ counts all 40 of them, and
+$\sum_i\gamma_i = 640.5$ of 920 (\file{runs/SMOOTH_J40/summary.json}): the data determine about 640 parameter
+combinations, the prior the rest. (With the earlier ridge, $\sum_i\gamma_i = 602$ counted only the $23\times38$
+penalised directions; adding the $23\times2$ unpenalised ones, which the data also determined, gave $\approx648$. The
+anchored walk now lets the prior settle about 8 of those 46, the level and slope in the extrapolated region near
+1500~GeV.)
+\end{aside}
 
 \section{Numerical check}\label{sec:check}
 
