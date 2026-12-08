@@ -72,9 +72,9 @@ Decisions for you are collected in \cref{sec:decisions}.
 \begin{keyidea}[The proposal in one paragraph]
 Keep $\displaystyle \frac{d\sigma}{dm}(m;\theta)=\sum_{i=1}^{23}C_i(\theta)\,a_i(m)$ with
 $a_i(m)=\phi(m)\,P_i(x)\,e^{Q_i(x)}$, $x=(m-255~\text{GeV})/1500~\text{GeV}$. Predict bin
-$k$ by $f_k(\theta)=\sum_iC_i(\theta)A_{ik}$, with $A_{ik}=\int_{\text{bin }k}a_i\,dm\approx
-\sum_{g}w_{kg}\,a_i(m_{kg})$, using $n=8$ Gauss--Legendre nodes $m_{kg}$ and weights
-$w_{kg}$ per bin. The training rows, targets, losses, \code{drwho} tools and the fine-tune
+$k$ by $f_k(\theta)=\sum_iC_i(\theta)A_{ki}$, with $A_{ki}=\int_{\text{bin }k}a_i\,dm\approx
+h\sum_{g}w_g\,a_i(m_{kg})$, using $n=8$ Gauss--Legendre nodes $m_{kg}=c_k+h\,x_g$ in each bin
+(centre $c_k$, half-width $h=7.5$~GeV) and weights $w_g$, the same for every bin. The training rows, targets, losses, \code{drwho} tools and the fine-tune
 are unchanged: only \code{forward} changes. Options: a smooth activation (sine, tanh, SiLU),
 the threshold factor $\phi$, and a small penalty on the curvature of the $a_i$. Evaluation: the
 merged-bin test, the spread of an ensemble between bin centres, and direct comparison with
@@ -156,8 +156,8 @@ with knots inside the bin. A smooth network has no such knots.}
 The data are bin integrals, so the model should be a density and the loss should compare its
 integrals with the data:
 \begin{equation}
-  f_k(\theta) = \int_{e_k}^{e_{k+1}} \frac{d\sigma}{dm}\,dm = \sum_{i=1}^{23} C_i(\theta)\,A_{ik},
-  \qquad A_{ik} = \int_{e_k}^{e_{k+1}} a_i(m)\,dm .
+  f_k(\theta) = \int_{e_k}^{e_{k+1}} \frac{d\sigma}{dm}\,dm = \sum_{i=1}^{23} C_i(\theta)\,A_{ki},
+  \qquad A_{ki} = \int_{e_k}^{e_{k+1}} a_i(m)\,dm .
   \label{eq:binint}
 \end{equation}
 This is what the smooth model does, with splines. Here the $a_i$ come from the network.
@@ -166,7 +166,7 @@ unobserved smooth function, a \emph{composite link model}~\cite{eilers07}.
 
 \begin{keyidea}[Why this is cheap]
 The 23 functions $a_i$ depend on $m$ only, not on $\theta$. So at each step we evaluate the
-network at a \emph{fixed} set of nodes, 8 per bin, 640 in all, and form the table $A_{ik}$
+network at a \emph{fixed} set of nodes, 8 per bin, 640 in all, and form the table $A_{ki}$
 [80, 23]. Each row $(\theta_s, k)$ of the batch then needs only the dot product of $\bC(\theta_s)$
 with row $k$ of that table. Today the network is evaluated once per batch row (2,048 times per
 step). With the density model it is evaluated 640 times per step, whatever the batch size.
@@ -179,9 +179,9 @@ step). With the density model it is evaluated 640 times per step, whatever the b
   train/.style={box, fill=trainable!10, draw=trainable!80!black},
   phys/.style={box, fill=physics!10, draw=physics!80!black},
   dat/.style={box, fill=datac!8, draw=datac!80!black}]
-\node[phys, text width=30mm] (nodes) at (0,0) {640 fixed nodes $m_{kg}$\\ weights $w_{kg}$\\[1pt]\footnotesize computed once};
+\node[phys, text width=30mm] (nodes) at (0,0) {640 fixed nodes $m_{kg}$\\ weights $h\,w_g$\\[1pt]\footnotesize computed once};
 \node[train, text width=30mm] (net) at (4.2,0) {network\\ $a_i(m)=\phi\,P_i\,e^{Q_i}$\\[1pt]\footnotesize [640, 23]};
-\node[box, text width=38mm] (A) at (8.8,0) {$A_{ik}=\sum_g w_{kg}\,a_i(m_{kg})$\\[1pt]\footnotesize table [80, 23]};
+\node[box, text width=38mm] (A) at (8.8,0) {$A_{ki}=h\sum_g w_g\,a_i(m_{kg})$\\[1pt]\footnotesize table [80, 23]};
 \node[dat, text width=30mm] (rows) at (8.4,-2.2) {batch rows $(\theta_s, k)$\\[1pt]\footnotesize [B]};
 \node[phys, text width=24mm] (C) at (4.2,-2.2) {$\bC(\theta_s)$\\[1pt]\footnotesize [B, 23]};
 \node[box, text width=28mm] (f) at (12.4,-1.1) {$f_{sk}=\bC(\theta_s)\cdot A_{\cdot k}$\\[1pt]\footnotesize [B]};
@@ -192,14 +192,14 @@ step). With the density model it is evaluated 640 times per step, whatever the b
 \draw[->, thick] (C.south) |- ++(0,-0.5) -| (f.south);
 \end{tikzpicture}
 \caption{The forward pass of the density model. Green: fixed (nodes, weights, monomials). Blue:
-learned. The batch only selects rows of the table $A_{ik}$.}
+learned. The batch only selects rows of the table $A_{ki}$.}
 \label{fig:forward}
 \end{figure}
 
 \paragraph{Units, and a warm start.} We let the network output $\hat a_i(m) = 15~\text{GeV}\times
 a_i(m)$, the density ``per 15~GeV''. Then
 \begin{equation}
-  A_{ik} = \sum_g \frac{w_{kg}}{15~\text{GeV}}\,\hat a_i(m_{kg}) ,
+  A_{ki} = \frac{h}{15~\text{GeV}}\sum_g w_g\,\hat a_i(m_{kg}) = \tfrac12\sum_g w_g\,\hat a_i(m_{kg}) ,
 \end{equation}
 and $\hat a_i$ has the same size as today's network output. Any trained \code{HEFTNet}, e.g.\ the
 Huber-fine-tuned \file{runs/FT_huber_d2}, can then be loaded into the density model as a

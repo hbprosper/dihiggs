@@ -9,6 +9,7 @@
 # uncertainties: the pulls (estimate - truth) / sd should have s.d. about 1.
 #
 # P. Bhat, N. De Filippis, K.F. Johnson, H.B. Prosper, R. Starnes, Oct 31 2026
+# Updated: Dec 08 2026 HBP: the data are passed as tables (spectra x bins)
 # ----------------------------------------------------------------------------
 import numpy as np
 from dihiggs.smooth import SplineBasis, SmoothHEFT
@@ -37,35 +38,38 @@ mu = C @ A_bins.T                                           # [S, 80] expected c
 q = mu.sum(1) / 40000.0                                     # one event's weight, ~40,000 events
 n = rng.poisson(mu / q[:, None])
 t = n * q[:, None]
-rows = np.repeat(np.arange(S), 80); bins = np.tile(np.arange(80), S)
+# the data are tables: C [S, 3], t [S, 80], q [S]; I [80, J] the basis integrals
 I = basis.integrals(edges)
-Crow, Irow, trow = C[rows], I[bins], t.ravel()
-var = (trow + q[rows]) * q[rows]
+var = (t + q[:, None]) * q[:, None]                         # [S, 80]
 
 model = SmoothHEFT(basis, n_coeffs=3)
+
 # (1) fixed smoothness: compare with a direct dense solve
 lam = np.array([1e6, 1e6, 1e6])
-model.fit(Crow, Irow, trow, var, lam=lam)
-Phi = (Crow[:, :, None] * Irow[:, None, :]).reshape(len(trow), -1)
-W = 1 / var
+model.fit(C, I, t, var, lam=lam)
+
+# the full matrix Phi, one row per (spectrum, bin), in the order of t.ravel():
+# np.kron(C, I) has row s*80 + k equal to C_s (x) I_k
+Phi = np.kron(C, I)
+W = 1 / var.ravel()
 Hd = Phi.T @ (W[:, None] * Phi) + model.Lambda
-bd = np.linalg.solve(Hd, Phi.T @ (W * trow))
+bd = np.linalg.solve(Hd, Phi.T @ (W * t.ravel()))
 err = np.max(np.abs(model.beta - bd)) / np.max(np.abs(bd))
 print(f'exact solve, relative difference   {err:.1e}   {"PASS" if err < 1e-8 else "FAIL"}')
 
 # (2) smoothness by the evidence; recover the truth within the uncertainties.
 # fit_poisson weights each bin by the model's own Poisson variance, which
 # avoids the downward bias of weighting by the observed counts
-model.fit_poisson(Crow, Irow, trow, q[rows])
-var = model.var
+model.fit_poisson(C, I, t, q)
+var = model.var                                             # [S, 80]
 m = np.linspace(262.5, 1447.5, 80)
 a, sd = model.coefficients(m)
 pull = (a - true_a(m)) / sd
 print(f'lambda by evidence: {np.array2string(model.lam, precision=2)}; gamma: {np.array2string(model.gamma(), precision=1)}')
 print(f'pulls of a_i(m) vs truth: mean {pull.mean():+.2f}, s.d. {pull.std():.2f}   '
       f'{"PASS" if abs(pull.std() - 1) < 0.35 and abs(pull.mean()) < 0.5 else "FAIL"}')
-f, v = model.predict(Crow, Irow)
-z = (trow - f) / np.sqrt(var + v)
+f, v = model.predict(C, I)                                  # [S, 80]
+z = (t - f) / np.sqrt(var + v)
 print(f'chi2 per bin of the fit: {np.mean(z**2):.3f} (expect about 1)   {"PASS" if abs(np.mean(z**2) - 1) < 0.05 else "FAIL"}')
 for i in range(3):
     print(f'  a_{i+1}: pull mean {pull[:, i].mean():+.2f}, s.d. {pull[:, i].std():.2f}; rel. sd {np.median(sd[:, i] / np.abs(true_a(m)[:, i]).max()):.4f}')

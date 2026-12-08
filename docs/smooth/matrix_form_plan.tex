@@ -1,0 +1,320 @@
+\input{smooth_preamble}
+\usepackage{bm}
+\usepackage{array}
+\newcommand{\T}{^{\mathsf T}}
+\newcommand{\bb}{\bm\beta}
+
+\title{\textbf{The smooth model in matrix form}\\[4pt]
+\large A simpler \file{dihiggs/smooth.py}: data as spectra $\times$ bins tables\\[4pt]
+\normalsize Plan, for review before any code is written}
+\author{P.~Bhat, N.~De~Filippis, K.\,F.~Johnson, H.\,B.~Prosper, R.~Starnes}
+\date{December 8, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent
+At present \file{smooth.py} receives the data as a long list of rows, one per (spectrum, bin) pair, each carrying
+its own copy of the 23 monomials and of the 40 basis integrals of its bin. The code then has to rediscover which rows
+share a bin, and it computes the prediction uncertainties row by row. If instead every cross section is labelled by
+its spectrum $s$ and its bin $k$, the data become \emph{tables} $T_{sk}$, the prediction for all spectra and all
+bins is one matrix product, $F = C\,B\,I\T$, and the code can be written almost exactly as the formulas read. Since
+the fit is quick, simplicity is preferred to speed wherever the two conflict; there is one such place (the matrix
+$G$, \S\ref{sec:G}), and both versions are shown so that you can choose. The mathematics does not change: the new
+code must reproduce the current fit to rounding error. The decisions are in \S\ref{sec:decisions}.
+\end{abstract}
+
+\begin{keyidea}[The model in one line]
+With $B$ the $23\times J$ matrix of spline coefficients ($B_{ij}=\beta_{ij}$), $C$ the $S\times23$ table of monomials
+(one row per spectrum) and $I$ the $K\times J$ table of basis integrals (one row per bin,
+$I_{kj}=\int_{\text{bin }k}\phi B_j\,dm$), the predicted cross sections of all spectra in all bins are
+\[
+F_{sk} \;=\; \sum_{i=1}^{23}\sum_{j=1}^{J} C_{si}\,\beta_{ij}\,I_{kj}
+\qquad\Longleftrightarrow\qquad
+F \;=\; C\,B\,I\T \quad [S\times K].
+\]
+In code: \code{F = C @ B @ I.T}.
+\end{keyidea}
+
+\section{What changes and what does not}
+
+\begin{center}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.34\textwidth}>{\raggedright\arraybackslash}p{0.60\textwidth}@{}}
+\toprule
+part of \file{smooth.py} & change \\
+\midrule
+\code{SplineBasis} & none \\
+prior ($Q$, ridge, $\Lambda$), Cholesky solve, MacKay updates, \code{gamma}, \code{log\_evidence}, \code{coefficients}
+  & none: they involve only $\bb$, not the layout of the data \\
+\code{group\_rows} & \textbf{removed}: the bin of every cross section is known \\
+\code{\_data\_terms} ($G$, $h$) & a loop over the $K$ bins of tables (\S\ref{sec:G}) \\
+\code{chi2} & computed directly, $\sum W(T-F)^2$ (\S\ref{sec:chi2}) \\
+\code{\_linear} (prediction variances) & \textbf{replaced} by the per-bin covariance of the coefficient integrals
+  (\S\ref{sec:var}); the chunked triangular solves go \\
+\code{fit}, \code{fit\_poisson} & take tables $T$, $C$, $q$ and a mask instead of rows (\S\ref{sec:irls}) \\
+\code{predict}, \code{spectrum} & return tables $[S\times K]$ (\S\ref{sec:interface}) \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{The data as tables}
+\label{sec:data}
+
+\paragraph{Notation.} $s = 1,\dots,S$ labels the spectra (the training file has $S = 3{,}989$, identified by the
+\code{ID} column) and $k = 1,\dots,K$ the bins ($K = 80$ bins of 15 GeV, 255--1455 GeV). The tables are
+\begin{center}
+\begin{tabular}{@{}lll@{}}
+\toprule
+table & shape & content \\
+\midrule
+$T$ & $[S, K]$ & POWHEG cross section of spectrum $s$ in bin $k$ (pb) \\
+$C$ & $[S, 23]$ & the 23 monomials $C_i(\theta_s)$ of spectrum $s$ \\
+$q$ & $[S]$ & cross section per event of spectrum $s$ (\file{dihiggs/counts.py}) \\
+$I$ & $[K, J]$ & $I_{kj}=\int_{\text{bin }k}\phi B_j\,dm$, from \code{SplineBasis.integrals} (unchanged) \\
+$U$ & $[S, K]$ & \code{True} if the cell $(s,k)$ is used in the fit \\
+\bottomrule
+\end{tabular}
+\end{center}
+The weights are $W_{sk} = U_{sk}/\mathrm{Var}(T_{sk})$: a cell that is not used simply gets weight zero.
+
+\paragraph{How the training data map onto the tables (checked on December 8).} The training file has 317,306 rows;
+with the 1,814 bins of zero events restored by \code{add\_empty\_bins} there are 319,120 $= 3{,}989\times80$ cells,
+so every spectrum has every bin. The notebook's split gives 281,044 cells to the fit (training and validation rows,
+plus all the empty bins) and 38,076 to the quick test, which sets $\varepsilon(m)$. Every cell is in exactly one of
+the two; no cell appears twice; $q$ is constant within each spectrum. So the current fit corresponds exactly to
+$U_{sk} = $ ``cell $(s,k)$ is in the fit set'', and the quick test to $\lnot U$. In the notebook the tables are made
+with one \code{pivot} of the long-format data frame:
+\begin{lstlisting}
+# one row per spectrum (ID), one column per bin; every cell exists
+T = full.pivot(index='ID', columns='bin', values='sigma').to_numpy()
+
+# True for the cells of the fit, False for the quick-test cells
+full['use'] = full.key.isin(fit.key)
+U = full.pivot(index='ID', columns='bin', values='use').to_numpy()
+\end{lstlisting}
+(\code{key} stands for the pair (ID, bin); the exact lines will follow the notebook's existing data frames.) The test
+file is already one row per spectrum, so its $T$ needs no reshaping.
+
+\section{The prediction}
+
+The derivation of $F = CBI\T$ is just the order of the sums: $\sum_j \beta_{ij}I_{kj} = (BI\T)_{ik}$, which is the
+integral over bin $k$ of the coefficient function $a_i$, i.e.\ the table $A_{ki}$ of the paper ($A = IB\T$, shape
+$[K,23]$). Then $F_{sk} = \sum_i C_{si}A_{ki}$, i.e.\ $F = CA\T = CBI\T$.
+
+\section{The matrices $G$ and $h$: two ways to write them}
+\label{sec:G}
+
+\paragraph{What they are.} The weighted least-squares part of the posterior is
+\[
+\chi^2(\bb) = \sum_{s,k} W_{sk}\,\big(T_{sk} - F_{sk}\big)^2 .
+\]
+$F_{sk}$ is linear in $\bb$: $F_{sk} = g_{sk}\T\bb$, where $g_{sk}$ is the vector of derivatives
+$\partial F_{sk}/\partial\beta_{ij} = C_{si}I_{kj}$. With the ordering of \file{smooth.py},
+\code{beta[i*J + j]} $=\beta_{ij}$, this vector is the Kronecker product
+\[
+g_{sk} = C_s \otimes I_k \qquad (\text{length } P = 23J = 920),
+\]
+whose element $iJ+j$ is $C_{si}I_{kj}$. Expanding $\chi^2$ gives
+$\chi^2 = \sum W T^2 - 2\bb\T h + \bb\T G\bb$ with
+\[
+G = \sum_{s,k} W_{sk}\, g_{sk}\, g_{sk}\T = \Phi\T W\Phi, \qquad
+h = \sum_{s,k} W_{sk}\, T_{sk}\, g_{sk} = \Phi\T W\bm t ,
+\]
+where $\Phi$ has one row $g_{sk}\T$ per cell. All of $\Phi$ at once would be $319{,}120\times920$ numbers (2.4 GB),
+so both versions below take one bin at a time: the rows of bin $k$ form the $[S, P]$ matrix
+$\Phi_k$, whose row $s$ is $C_s\otimes I_k$, and $G = \sum_k \Phi_k\T W_k \Phi_k$.
+
+\paragraph{Version A: literally $\Phi\T W\Phi$.}
+\begin{lstlisting}
+G = np.zeros((P, P))
+h = np.zeros(P)
+
+for k in range(K):
+    # row s of Phi_k is C_s (x) I_k, the derivative of F[s, k] with respect to beta;
+    # np.kron of an [S, 23] array and a length-J vector does this row by row: [S, P]
+    Phi_k = np.kron(C, I[k])
+
+    # the weights of bin k (0 = cell not used)
+    w_k = W[:, k]
+
+    G += Phi_k.T @ (w_k[:, None] * Phi_k)
+    h += Phi_k.T @ (w_k * T[:, k])
+\end{lstlisting}
+Nothing beyond the definition is needed to read it. (Checked: \code{np.kron(C, I[k])} has row $s$ equal to
+\code{np.kron(C[s], I[k])}, exactly.)
+
+\paragraph{Version B: the same sum, regrouped.} For two vectors, $(a\otimes b)(a\otimes b)\T = (aa\T)\otimes(bb\T)$
+(the ``mixed-product rule''). In bin $k$ every row has the same $b = I_k$, so the sum over spectra can be done on the
+$23\times23$ factor alone:
+\[
+\Phi_k\T W_k\Phi_k = \sum_s W_{sk}\,(C_sC_s\T)\otimes(I_kI_k\T) = S_k \otimes (I_kI_k\T),
+\qquad S_k = \sum_s W_{sk}\, C_sC_s\T = C\T W_k C ,
+\]
+and likewise $\Phi_k\T W_k T_k = (C\T W_kT_k)\otimes I_k$.
+\begin{lstlisting}
+G = np.zeros((P, P))
+h = np.zeros(P)
+
+for k in range(K):
+    # the weights of bin k (0 = cell not used)
+    w_k = W[:, k]
+
+    # [23, 23]: sum over spectra of w C_s C_s^T
+    S_k = C.T @ (w_k[:, None] * C)
+
+    G += np.kron(S_k, np.outer(I[k], I[k]))
+    h += np.kron(C.T @ (w_k * T[:, k]), I[k])
+\end{lstlisting}
+This is the present method, without \code{group\_rows}.
+
+\paragraph{Cost.} Timed with the real sizes ($S = 3{,}989$, $K=80$, $P=920$) on random numbers; the two versions
+agree to $3\times10^{-16}$ (relative):
+\begin{center}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+machine & version A & version B \\
+\midrule
+the Linux workspace on your Mac (4 cores) & 11.6 s & 0.10 s \\
+the cloud workspace (2 cores) & 16 s & 0.17 s \\
+\bottomrule
+\end{tabular}
+\end{center}
+$G$ is rebuilt at each pass of \code{fit\_poisson} (at most 12 passes plus the final fit; the MacKay iterations
+reuse it), so version A adds about 2.5 minutes to a fit that now takes about 75 s. \textbf{Decision D1.}
+
+\section{The value of $\chi^2$}
+\label{sec:chi2}
+
+At present \code{chi2()} uses the expansion $\sum W T^2 - 2\hat\bb\T h + \hat\bb\T G\hat\bb$, which subtracts
+large, nearly equal numbers. With tables it is simply
+\begin{lstlisting}
+F = C @ B @ I.T
+chi2 = np.sum(W * (T - F)**2)
+\end{lstlisting}
+simpler and more accurate. It needs the tables, so the model keeps references to $T$, $W$, $C$ after a fit (cheap:
+they are already in memory). \code{log\_evidence} uses this $\chi^2$; nothing else in it changes.
+
+\section{Prediction uncertainties: the covariance of the coefficient integrals}
+\label{sec:var}
+
+\paragraph{Derivation.} The posterior of $\bb$ is Gaussian with covariance $H^{-1}$. The coefficient integrals of
+bin $k$, $A_{ki} = \sum_j \beta_{ij}I_{kj}$, are linear in $\bb$, so their covariance is
+\[
+M_k[i,l] \;=\; \mathrm{Cov}(A_{ki}, A_{kl}) \;=\; \sum_{j,m} I_{kj}\, I_{km}\,
+\mathrm{Cov}(\beta_{ij},\beta_{lm}),
+\qquad \mathrm{Cov}(\beta_{ij},\beta_{lm}) = (H^{-1})_{iJ+j,\;lJ+m},
+\]
+a $23\times23$ matrix per bin. Since $F_{sk} = \sum_i C_{si}A_{ki}$,
+\[
+\mathrm{Var}(F_{sk}) \;=\; C_s\T\, M_k\, C_s .
+\]
+In words: the fit uncertainty of bin $k$ is the covariance of that bin's 23 coefficient integrals, seen through the
+monomials of the spectrum. The 80 matrices $M_k$ are computed once, after which every prediction costs a $23\times23$
+quadratic form.
+\begin{lstlisting}
+# H^{-1} as a 4-index array: Hinv[i, j, l, m] = Cov(beta_ij, beta_lm)
+Hinv = self.H_inverse().reshape(23, J, 23, J)
+
+# M[k] = Cov(A_k., A_k.), the [23, 23] covariance of the coefficient integrals of bin k
+M = np.einsum('kj,ijlm,km->kil', I, Hinv, I)
+
+# Var(F[s, k]) = C_s^T M[k] C_s
+V = np.einsum('si,kil,sl->sk', C, M, C)
+\end{lstlisting}
+(\code{np.einsum} writes a sum over repeated indices exactly as in the formula: the letters before \code{->} label the
+axes of the inputs, those after it the axes of the result, and every letter not after \code{->} is summed over.)
+
+\paragraph{Check (December 8).} With the published model \file{runs/SMOOTH\_J40/smooth\_model.npz}, 500 random $\theta$
+and the 80 bins: the means agree with the present \code{predict} to $8\times10^{-16}$ (relative) and the variances to
+$3\times10^{-13}$; time 0.16 s against 2.9 s. This is the simplest version and also the fastest, so there is no choice
+to make here.
+
+\section{Iteratively reweighted least squares}
+\label{sec:irls}
+
+\code{fit\_poisson} keeps its logic (variances $q(t+q)$ first; then the model's own Poisson variance
+$q\max(f,q)$, the observed count where $f\le0$, moved half-way geometrically; stop when 99\% of the variances change by
+less than $10^{-3}$), written on tables. $q$ has one value per spectrum, so \code{q[:, None]} repeats it along the bins:
+\begin{lstlisting}
+# the predictions for all spectra and bins, [S, K]
+F = C @ B @ I.T
+
+# [S, 1]: the q of spectrum s, used for all its bins
+qq = q[:, None]
+
+# the model's Poisson variance; the observed count where F <= 0
+new = np.where(F > 0, qq * np.maximum(F, qq), qq * (T + qq)) + extra_var
+\end{lstlisting}
+The convergence test uses only the cells in the fit (\code{U}).
+
+\clearpage
+\section{Interface}
+\label{sec:interface}
+
+\paragraph{Proposed signatures.}
+\begin{center}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.47\textwidth}>{\raggedright\arraybackslash}p{0.47\textwidth}@{}}
+\toprule
+method & arguments and result \\
+\midrule
+\code{fit(C, I, T, var, use=None, lam=None)} & $C\,[S,23]$, $I\,[K,J]$, $T$ and \code{var} $[S,K]$, \code{use}
+  $[S,K]$ (default: all cells) \\
+\code{fit\_poisson(C, I, T, q, use=None, extra\_var=None)} & $q\,[S]$, \code{extra\_var} $[S,K]$ \\
+\code{predict(C, I)} & $(F, V)$, both $[S,K]$ \\
+\code{spectrum(theta, edges)} & unchanged for users; internally $C\,B\,I\T$ and $C_s\T M_kC_s$ \\
+\code{density(C, m)}, \code{dsigma\_dm} & unchanged (pairs $(\theta_r, m_r)$ that vary together are naturally rows) \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\paragraph{Who calls the row interface now.} \code{code/heft\_smooth.ipynb} (two \code{fit\_poisson}, three
+\code{predict}), \file{code/smooth\_toy.py}, \file{code/density\_toy.py}, \file{code/heft\_density\_eval.ipynb},
+\file{docs/paper/smooth\_common.py}, \file{figs\_appendices.py}, \file{merged\_test.py},
+\file{docs/model/model\_error\_study.py}, and the archived scripts in \file{docs/smooth/scripts/}. Most of their
+\code{predict} calls already build a full grid by hand (\code{np.repeat(C, 80, axis=0)}, \code{np.tile(I, (nS, 1))})
+and would become \code{predict(C, I)}; the calls on the quick-test cells become \code{F[U == False]}.
+
+\paragraph{Decision D2.} (a) The table methods take the plain names, the callers above are updated, and their printed
+numbers are checked unchanged; the archived \file{docs/smooth/scripts/} are left as they are, as a record (they would
+no longer run against the new \file{smooth.py}). (b) The table methods are added under new names and the row methods
+are kept as they are. (a) gives the simpler file; (b) changes nothing outside \file{smooth.py}.
+
+\section{Tests}
+\label{sec:tests}
+
+\begin{enumerate}
+\item \textbf{Same fit.} Refit with the notebook's data in table form and compare with the current code on the same
+  data: $\hat\bb$, the 23 $\lambda_i$, $\sum\gamma_i$ ($=602.0$), $\ln Z$, and $\varepsilon(m)$. Expect agreement to
+  rounding error (the order of the sums changes, nothing else). The fit is \emph{not} saved over
+  \file{runs/SMOOTH\_J40/} unless you ask.
+\item \textbf{Same predictions.} \code{predict} and \code{spectrum} against the present code on the 1,000 test
+  spectra (means and variances), as in the check of \S\ref{sec:var}.
+\item \textbf{Toy.} \file{code/smooth\_toy.py} (exact solve; pulls mean $+0.06$, s.d.\ 0.97) rewritten for the
+  tables, same numbers.
+\item \textbf{Callers} (if D2 = a): the numbers printed by \file{figs\_appendices.py} unchanged.
+\end{enumerate}
+Since SciPy is not installed in the Linux workspace on your Mac, the tests run in the cloud workspace on staged copies
+of your files; only the edited files are written back, after checking that their modification times have not changed.
+
+\section{Decisions}
+\label{sec:decisions}
+
+\begin{description}[leftmargin=2.2em]
+\item[D1] $G$ and $h$: version A (literal $\Phi\T W\Phi$, about 2.5 minutes more per fit) or version B (the
+  $23\times23$ regrouping, two lines and one sentence of algebra in a comment)?
+\item[D2] Interface: (a) table methods replace the row methods, callers updated; or (b) both kept.
+\item[D3] While the file is open, fix the small items of the reader's guide (\file{HANDOFF.md} \S38)? Each is
+  optional:
+  \begin{enumerate}[label=(\roman*)]
+  \item ``discrepancy'' $\to$ ``model-error term'' in the docstrings; the argument \code{discrepancy=True} renamed
+    \code{model\_error=True}, with the old name still accepted;
+  \item the comment $\sum_i|C_ia_{ik}|$ $\to$ $\sum_i|C_iA_{ki}|$, and $I_{jk}\to I_{kj}$ in the header, to match the
+    arrays (the appendix would then need the same change);
+  \item \code{load} restores what \code{chi2} and \code{log\_evidence} need, so that a loaded model can report them
+    (needs the training tables, so in practice: store $\chi^2$ and $\ln Z$ in the \code{.npz});
+  \item an unused line in the MacKay loop (\code{Hinv = self.H\_inverse()}, computed and not used) removed.
+  \end{enumerate}
+\end{description}
+
+\end{document}

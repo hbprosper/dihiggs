@@ -73,24 +73,18 @@ def _build_cache():
 
     # bin integrals of the model and their fit variance, for every (spectrum, bin) pair
     I = model.basis.integrals(EDGES)                        # [80, J]
-    f, v = model.predict(np.repeat(C, 80, axis=0), np.tile(I, (nS, 1)))
-    f, v = f.reshape(nS, 80), v.reshape(nS, 80)
+    f, v = model.predict(C, I)                              # [nS, 80]
     A = model.coefficient_integrals(I)                      # [80, 23]: integrals of the a_i over each bin
-    S = np.abs(C[:, None, :] * A[None]).sum(2)              # [nS, 80]: sum_i |C_i A_ik|
+    S = np.abs(C) @ np.abs(A).T                             # [nS, 80]: sum_i |C_i A_ki|
     eps = model.epsilon(CENTRES)                            # model-error coefficient at the bin centres
 
-    # the density d sigma/dm on a fine grid, with its fit variance.  For each m,
-    # K(m)_ik = sum_jl B_j(m) Hinv[(i,j),(k,l)] B_l(m) is the 23x23 covariance
-    # of the a_i(m); the variance of sum_i C_i a_i(m) is then C K C^T.
+    # the density d sigma/dm on a fine grid, with its fit variance (the
+    # variance of sum_i C_i a_i(m) is C^T K(m) C, with K(m) the 23x23
+    # covariance of the a_i(m); see SmoothHEFT._covariances)
     mg = np.linspace(252.5, 1455.0, 482)
-    V = model.basis.values(mg)                              # [M, J], includes the threshold factor phi(m)
-    B = model.beta.reshape(23, model.J)
-    a = V @ B.T                                             # [M, 23] in pb/GeV
-    Hb = model.H_inverse().reshape(23, model.J, 23, model.J)
-    K = np.einsum('mj,ijkl,ml->mik', V, Hb, V)              # [M, 23, 23]
-    dens = C @ a.T                                          # [nS, M]
-    dvar = np.einsum('si,mik,sk->sm', C, K, C)
-    dS = np.abs(C[:, None, :] * a[None]).sum(2)             # [nS, M]: sum_i |C_i a_i(m)|
+    dens, dvar = model.density(C, mg)                       # [nS, M]
+    a = model.coefficients(mg)[0]                           # [M, 23] in pb/GeV
+    dS = np.abs(C) @ np.abs(a).T                            # [nS, M]: sum_i |C_i a_i(m)|
     epsg = model.epsilon(mg)
 
     np.savez(CACHE, T=T, qt=qt, C=C, f=f, v=v, S=S, eps=eps, mg=mg, dens=dens, dvar=dvar,
@@ -209,7 +203,7 @@ T, qt, f, v, S, eps = D['T'], D['qt'], D['f'], D['v'], D['S'], D['eps']
 # Variances per (spectrum, bin), all in pb^2:
 #   noise : Poisson noise of the POWHEG sample, from the model: q * max(f, q)
 #   v     : fit uncertainty of the model (posterior variance of the bin integral)
-#   disc2 : the model-error term (systematic), (epsilon(m) * sum_i |C_i A_ik|)^2
+#   disc2 : the model-error term (systematic), (epsilon(m) * sum_i |C_i A_ki|)^2
 noise = qt[:, None] * np.maximum(f, qt[:, None])
 disc2 = (eps[None] * S)**2
 

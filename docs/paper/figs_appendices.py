@@ -108,7 +108,8 @@ def fit_epsilon(f_q, v_q, S_q):
     p = np.polyfit(u_c[ok], 0.5 * np.log(e2[ok]), 2, w=np.sqrt(n_rows[ok]))
     return np.exp(np.polyval(p, u_c)), np.sqrt(e2)
 I15 = smooth.basis.integrals(EDGES); A_sm = smooth.coefficient_integrals(I15)
-fq, vq = smooth.predict(C_q, I15[b_q])
+Fq, Vq = smooth.predict(C_q, I15)                  # [rows, 80]: every quick-test row in every bin
+r_q = np.arange(len(b_q)); fq, vq = Fq[r_q, b_q], Vq[r_q, b_q]   # each row's own bin
 eps_s, eps_s_bin = fit_epsilon(fq, vq, np.abs(C_q * A_sm[b_q]).sum(1))
 with torch.no_grad():
     A_nn = net.bin_integrals().numpy()

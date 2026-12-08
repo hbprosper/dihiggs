@@ -164,7 +164,7 @@ for label, make in [
 
 # the spline model, as the reference
 I = basis.integrals(edges)
-sm = SmoothHEFT(basis, n_coeffs=3).fit_poisson(C[rows], I[bins], t.ravel(), q[rows])
+sm = SmoothHEFT(basis, n_coeffs=3).fit_poisson(C, I, t, q)      # tables: C [S, 3], t [S, 80], q [S]
 a_s_grid, a_s_cen = sm.coefficients(grid)[0], sm.coefficients(centres)[0]
 results['spline'] = [(float('nan'),) + errors(a_s_grid, a_s_cen)]
 curves['spline'] = [a_s_grid]

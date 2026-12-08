@@ -1,22 +1,38 @@
 # ----------------------------------------------------------------------------
 # smooth.py: the smooth 23 x 80 model of the di-Higgs m_hh spectrum.
 #
-# The design is described in docs/smooth/smooth_plan.pdf. In brief, the
+# The design is described in docs/smooth/smooth_plan.pdf, and the matrix
+# form used by the code in docs/smooth/matrix_form_plan.pdf. In brief, the
 # density is
 #
 #     d sigma / dm (m; theta) = sum_i C_i(theta) a_i(m),     i = 1, ..., 23,
 #
-# with the 23 known monomials C_i of HEFTNet, and each coefficient function
-# is a sum of J cubic B-splines times a threshold factor phi(m):
+# with the 23 known monomials C_i, and each coefficient function is a sum of
+# J cubic B-splines times a threshold factor phi(m):
 #
 #     a_i(m) = phi(m) sum_j beta_ij B_j(m).
 #
 # POWHEG gives the INTEGRAL of the density over 15 GeV bins, and so does the
-# model:  sigma_k = sum_ij C_i beta_ij I_jk,  I_jk = int_bin_k phi B_j dm.
+# model. For spectrum s and bin k
+#
+#     F_sk = sum_ij C_si beta_ij I_kj,     I_kj = int_bin_k phi B_j dm,
+#
+# i.e. with the tables C [S, 23] (one row per spectrum), B [23, J] (B_ij =
+# beta_ij) and I [K, J] (one row per bin), all predictions at once are
+#
+#     F = C @ B @ I.T                                          [S, K].
+#
+# The integrals of the coefficient functions over the bins are the table
+# A = I @ B.T [K, 23], A_ki = int_bin_k a_i dm, so that F = C @ A.T.
+#
 # The prediction is linear in the 23*J numbers beta_ij. With a Gaussian
 # likelihood and a Gaussian smoothness prior the posterior is therefore
 # EXACTLY Gaussian: mean beta_hat, precision matrix H. Nothing is sampled
 # and nothing is approximated.
+#
+# The data are given as tables too: T [S, K] the cross sections, their
+# variances [S, K], and a table `use` [S, K] of True/False saying which
+# cells enter the fit (False cells get weight zero).
 #
 # Classes
 #   SplineBasis   the B-splines times the threshold factor; their values at
@@ -26,14 +42,13 @@
 #                 the density and the coefficient functions at any m
 #
 # The parameters are stored in ONE vector beta of length 23*J, ordered
-# function by function: beta[i*J + j] = beta_ij. Several matrices below are
-# Kronecker products, np.kron(A, B), which builds the block matrix whose
-# block (i, i') is A[i, i'] * B; with this ordering, np.kron(C, I_k) is the
-# vector of all products C_i * I_jk, i.e. the derivative of the prediction
-# for bin k with respect to beta.
+# function by function: beta[i*J + j] = beta_ij. The derivative of F_sk with
+# respect to beta is then the Kronecker product np.kron(C[s], I[k]), whose
+# element i*J + j is C_si * I_kj.
 #
 # P. Bhat, N. De Filippis, K.F. Johnson, H.B. Prosper, R. Starnes
 # Created: Sat Oct 31 2026
+# Updated: Tue Dec 08 2026 HBP: data as spectra x bins tables; simpler code
 # ----------------------------------------------------------------------------
 import numpy as np
 from scipy.interpolate import BSpline
@@ -140,6 +155,7 @@ class SplineBasis:
         return out
 
 
+
 class SmoothHEFT:
     '''
     The smooth 23 x 80 model: a Bayesian linear model with an exact Gaussian
@@ -148,52 +164,56 @@ class SmoothHEFT:
     Arguments
     ---------
     basis      : a SplineBasis.
-    n_coeffs   : number of monomials C_i (23 for HEFTNet).
+    n_coeffs   : number of monomials C_i (23 for HEFT).
     ridge      : a tiny ridge term, relative to the data curvature of each
                  function, that makes the prior proper (the curvature
                  penalty does not penalise straight lines).
 
-    Typical use
+    Typical use (tables: one row per spectrum, one column per bin)
     -----------
         model = SmoothHEFT(SplineBasis(40))
-        model.fit(C, I_rows, t, var)        # C: [N, 23]; I_rows: [N, J]
-        f, v = model.predict(C_new, I_new)  # bin cross sections and variances
+        model.fit_poisson(C, I, T, q, use=use)   # C [S, 23], I [K, J], T [S, K], q [S]
+        F, V = model.predict(C_new, I_new)       # bin cross sections and variances, [S', K']
     '''
     def __init__(self, basis, n_coeffs=23, ridge=1e-10):
         self.basis, self.n, self.J = basis, n_coeffs, basis.J
         self.P = n_coeffs * basis.J
         J = basis.J
-        D = np.diff(np.eye(J), n=2, axis=0)           # second differences, [J-2, J]
-        self.Q = D.T @ D                               # curvature penalty, rank J-2
+
+        # second differences of the coefficients, [J-2, J], and the
+        # curvature penalty Q = D^T D, of rank J-2
+        D = np.diff(np.eye(J), n=2, axis=0)
+        self.Q = D.T @ D
         self.rank_Q = J - 2
+
         self.ridge = ridge
         self.lam = None                                # one strength per function
 
     # ------------------------------------------------------------------------
-    @staticmethod
-    def group_rows(I_rows):
+    # The fit
+    # ------------------------------------------------------------------------
+    def _data_terms(self):
         '''
-        Many data rows share the same bin, i.e. the same row of integrals.
-        Return (unique rows [K, J], index [N] of each data row's unique row).
+        G = Phi^T W Phi and h = Phi^T W t, where Phi has one row per cell
+        (s, k): the derivative of F_sk with respect to beta, C_s (x) I_k.
+        All of Phi at once would be too big (S*K rows of 23*J numbers), so
+        the sum is done one bin at a time.
         '''
-        # np.unique on rows: the distinct rows and, for every row, which one
-        uniq, inverse = np.unique(np.round(I_rows, 12), axis=0, return_inverse=True)
-        return uniq, inverse.reshape(-1)
+        C, I, T, W = self.C, self.I, self.T, self.W
+        G = np.zeros((self.P, self.P))
+        h = np.zeros(self.P)
 
-    def _data_terms(self, C, I_rows, t, w):
-        # G = sum_rows w g g^T and h = sum_rows w t g, with g = kron(C, I_row).
-        # Rows of the same bin share I_row, so G = sum_k kron(S_k, I_k I_k^T)
-        # with S_k = sum_{rows in k} w C C^T (a 23 x 23 matrix): K terms
-        # instead of one per row.
-        uniq, idx = self.group_rows(I_rows)
-        G = np.zeros((self.P, self.P)); h = np.zeros(self.P)
-        for k, Ik in enumerate(uniq):
-            s = idx == k
-            Ck, wk, tk = C[s], w[s], t[s]
-            S = Ck.T @ (wk[:, None] * Ck)
-            r = Ck.T @ (wk * tk)
-            G += np.kron(S, np.outer(Ik, Ik))
-            h += np.kron(r, Ik)
+        for k in range(len(I)):
+            # row s of Phi_k is C_s (x) I_k. np.kron of an [S, 23] array and
+            # a length-J vector does exactly this, row by row: [S, 23*J]
+            Phi_k = np.kron(C, I[k])
+
+            # the weights of bin k (0 = cell not in the fit)
+            w_k = W[:, k]
+
+            G += Phi_k.T @ (w_k[:, None] * Phi_k)
+            h += Phi_k.T @ (w_k * T[:, k])
+
         return G, h
 
     def _prior(self, lam):
@@ -209,6 +229,7 @@ class SmoothHEFT:
         self.Lambda = self._prior(self.lam)
         self.H = self.G + self.Lambda
         self.L = np.linalg.cholesky(self.H)
+
         # beta_hat = H^{-1} h, by two triangular solves with L
         y = np.linalg.solve(self.L, self.h)
         self.beta = np.linalg.solve(self.L.T, y)
@@ -221,92 +242,127 @@ class SmoothHEFT:
             self._Hinv = Linv.T @ Linv
         return self._Hinv
 
-    # ------------------------------------------------------------------------
-    def fit(self, C, I_rows, t, var, lam=None, n_iter=200, rtol=1e-4,
+    def fit(self, C, I, T, var, use=None, lam=None, n_iter=200, rtol=1e-4,
             damping=0.5, verbose=False):
         '''
-        Fit the model to data rows: C [N, 23] monomials, I_rows [N, J] the
-        integrals of the basis over each row's bin, t [N] the cross sections,
-        var [N] their variances. The smoothness strengths lam (one per
-        function) are fixed if given, otherwise chosen by maximising the
-        evidence with MacKay's updates (see gamma below).
+        Fit the model to tables of data (one row per spectrum, one column per
+        bin):
+
+            C   [S, 23]  the monomials C_i(theta_s) of each spectrum
+            I   [K, J]   the integrals of the basis over each bin
+            T   [S, K]   the cross sections
+            var [S, K]   their variances
+            use [S, K]   True for the cells in the fit (default: all)
+
+        The smoothness strengths lam (one per function) are fixed if given,
+        otherwise chosen by maximising the evidence with MacKay's updates
+        (see gamma below).
         '''
-        C = np.asarray(C, np.float64); I_rows = np.asarray(I_rows, np.float64)
-        t = np.asarray(t, np.float64); w = 1.0 / np.asarray(var, np.float64)
-        self.G, self.h = self._data_terms(C, I_rows, t, w)
-        self.chi2_const = float(np.sum(w * t**2))      # for chi2(beta) below
+        self.C = np.asarray(C, np.float64)
+        self.I = np.asarray(I, np.float64)
+        self.T = np.asarray(T, np.float64)
+        var = np.asarray(var, np.float64)
+        use = np.ones(self.T.shape, bool) if use is None else np.asarray(use, bool)
+
+        # the weights: 1/variance in the cells of the fit, zero elsewhere
+        self.W = np.zeros(self.T.shape)
+        self.W[use] = 1.0 / var[use]
+
+        self.G, self.h = self._data_terms()
+
         # the scale of each function's block of G sets the ridge
         diagG = np.diag(self.G).reshape(self.n, self.J)
         scale = diagG.mean(axis=1)
         self.ridge_i = self.ridge * scale
+
         if lam is not None:
             self.lam = np.asarray(lam, np.float64)
             self._solve()
             return self
+
         # start with a weak penalty: 1e-6 of the data curvature
         self.lam = 1e-6 * scale / np.trace(self.Q) * self.J
         self._solve()
+
         for it in range(n_iter):
+            # MacKay's update: lam_i = gamma_i / (beta_i^T Q beta_i)
             gam = self.gamma()
-            Hinv = self.H_inverse()
             new = np.empty(self.n)
             for i in range(self.n):
                 b = slice(i * self.J, (i + 1) * self.J)
                 curv = float(self.beta[b] @ self.Q @ self.beta[b])
                 new[i] = max(gam[i], 1e-6) / max(curv, 1e-300)
             change = np.max(np.abs(new / self.lam - 1))
+
             # move part of the way, in the logarithm (the plain update can
             # overshoot and oscillate)
             self.lam = np.exp(np.log(self.lam) + damping * (np.log(new) - np.log(self.lam)))
             self._solve()
+
             if verbose and (it % 10 == 0 or change < rtol):
                 print(f'  iteration {it}: ln Z = {self.log_evidence():.2f}, '
                       f'largest change of lambda {change:.1e}')
             if change < rtol:
                 break
+
         return self
 
-    def fit_poisson(self, C, I_rows, t, q, extra_var=None, n_irls=12,
+    def fit_poisson(self, C, I, T, q, use=None, extra_var=None, n_irls=12,
                     verbose=False, **kwargs):
         '''
-        Fit to Poisson counts of equal-weight events: t = q * n. Weighting
-        each bin by its OBSERVED count (Neyman's chi-squared) biases the fit
-        low where counts are small, since downward fluctuations get larger
-        weights. Instead the weights are taken from the model itself,
-        var = q * max(f, q), and the fit is repeated with the new weights
-        ("iteratively reweighted least squares"); at convergence this is the
-        Poisson maximum-likelihood fit (plus the prior). The first fit uses
-        q * (t + q). extra_var (optional, [N]) is added to every variance,
-        e.g. the model-error term.
+        Fit to Poisson counts of equal-weight events: T_sk = q_s * n_sk, with
+        q [S] the cross section per event of each spectrum (the other tables
+        as in fit). Weighting each bin by its OBSERVED count (Neyman's
+        chi-squared) biases the fit low where counts are small, since
+        downward fluctuations get larger weights. Instead the weights are
+        taken from the model itself, var = q * max(F, q), and the fit is
+        repeated with the new weights ("iteratively reweighted least
+        squares"); at convergence this is the Poisson maximum-likelihood fit
+        (plus the prior). The first fit uses q * (T + q). extra_var
+        (optional, [S, K]) is added to every variance, e.g. the model-error
+        term.
         '''
-        C = np.asarray(C, np.float64); I_rows = np.asarray(I_rows, np.float64)
-        t = np.asarray(t, np.float64); q = np.asarray(q, np.float64)
+        C = np.asarray(C, np.float64)
+        I = np.asarray(I, np.float64)
+        T = np.asarray(T, np.float64)
+        use = np.ones(T.shape, bool) if use is None else np.asarray(use, bool)
         ev = 0.0 if extra_var is None else np.asarray(extra_var, np.float64)
-        var = q * (t + q) + ev
+
+        # [S, 1]: the q of spectrum s, used for all its bins
+        qq = np.asarray(q, np.float64)[:, None]
+
+        var = qq * (T + qq) + ev
         lam = kwargs.pop('lam', None)
+
         for it in range(n_irls):
             # the smoothness is chosen by the evidence in the first pass and
             # then held fixed while the weights settle; it is re-chosen at the end
-            self.fit(C, I_rows, t, var, lam=lam, **kwargs)
+            self.fit(C, I, T, var, use=use, lam=lam, **kwargs)
             lam = self.lam
-            B = self.beta.reshape(self.n, self.J)
-            f = np.einsum('ri,ij,rj->r', C, B, I_rows)
+
             # the model's Poisson variance, at least one event; where the
             # model predicts a negative cross section (it cannot be a Poisson
             # mean) the observed count is used instead
-            new = np.where(f > 0, q * np.maximum(f, q), q * (t + q)) + ev
+            F = self.cross_sections(C, I)
+            new = np.where(F > 0, qq * np.maximum(F, qq), qq * (T + qq)) + ev
+
             # move half-way (geometric mean), which prevents oscillation
             new = np.sqrt(var * new)
-            change = np.quantile(np.abs(new / var - 1), 0.99)
+            change = np.quantile(np.abs(new / var - 1)[use], 0.99)
             var = new
+
             if verbose:
                 print(f'  IRLS pass {it + 1}: 99% of the variances changed by less than {change:.1e}')
             if change < 1e-3:
                 break
-        self.fit(C, I_rows, t, var, **kwargs)
+
+        self.fit(C, I, T, var, use=use, **kwargs)
         self.var = var
         return self
 
+    # ------------------------------------------------------------------------
+    # Quantities that describe the fit
+    # ------------------------------------------------------------------------
     def gamma(self):
         '''
         For each function i, the number of curvature directions determined by
@@ -321,45 +377,94 @@ class SmoothHEFT:
         return out
 
     def chi2(self):
-        # chi2 at beta_hat: sum w (t - f)^2 = const - 2 beta.h + beta.G.beta
-        return self.chi2_const - 2 * self.beta @ self.h + self.beta @ self.G @ self.beta
+        '''
+        chi2 at beta_hat: sum over the cells of the fit of W (T - F)^2. A
+        model read with load() has no data; it returns the stored value.
+        '''
+        if not hasattr(self, 'W'):
+            return self._stored('chi2')
+        F = self.cross_sections(self.C, self.I)
+        return float(np.sum(self.W * (self.T - F)**2))
 
     def log_evidence(self):
         '''
         ln p(data | lam), up to a constant: -chi2/2 - beta.Lambda.beta/2 +
-        ln det(Lambda)/2 - ln det(H)/2. Exact, since the model is linear.
+        ln det(Lambda)/2 - ln det(H)/2. Exact, since the model is linear. A
+        model read with load() returns the stored value.
         '''
+        if not hasattr(self, 'W'):
+            return self._stored('lnZ')
         ld_L = sum(np.linalg.slogdet(self.Lambda[i*self.J:(i+1)*self.J, i*self.J:(i+1)*self.J])[1]
                    for i in range(self.n))
         ld_H = 2 * np.sum(np.log(np.diag(self.L)))
         return float(-0.5 * self.chi2() - 0.5 * self.beta @ self.Lambda @ self.beta
                      + 0.5 * ld_L - 0.5 * ld_H)
 
-    # ------------------------------------------------------------------------
-    def _linear(self, C, R, chunk=20000):
-        # mean and variance of sum_ij C_i beta_ij R_j for each row: g = kron(C, R)
-        C = np.asarray(C, np.float64); R = np.asarray(R, np.float64)
-        N = len(C)
-        B = self.beta.reshape(self.n, self.J)
-        mean = np.einsum('ri,ij,rj->r', C, B, R)
-        var = np.empty(N)
-        for s in range(0, N, chunk):
-            # g[r] = kron(C[r], R[r]) for all rows of the chunk at once
-            g = (C[s:s+chunk, :, None] * R[s:s+chunk, None, :]).reshape(-1, self.P)
-            z = np.linalg.solve(self.L, g.T)           # L^{-1} g
-            var[s:s+chunk] = np.sum(z**2, axis=0)      # g^T H^{-1} g
-        return mean, var
+    def _stored(self, key):
+        value = getattr(self, 'stored', {}).get(key)
+        if value is None:
+            raise ValueError(f'{key} is not stored in this model file; refit the model to compute it')
+        return value
 
-    def predict(self, C, I_rows):
+    # ------------------------------------------------------------------------
+    # Predictions. Every prediction is a table [S, K]: one row per HEFT point
+    # (rows of C), one column per bin or per mass.
+    # ------------------------------------------------------------------------
+    def _covariances(self, R):
         '''
-        Cross section over each row's interval and its posterior variance:
-        C [N, 23], I_rows [N, J] the basis integrals over the intervals.
+        For each row R_k of R [K, J], the [23, 23] posterior covariance of the
+        23 numbers sum_j beta_ij R_kj (i = 1, ..., 23):
+
+            M[k, i, l] = sum_jm R_kj R_km Cov(beta_ij, beta_lm).
+
+        With R = I (bin integrals) these numbers are the coefficient
+        integrals A_ki; with R = basis values at m they are the a_i(m).
         '''
-        return self._linear(C, I_rows)
+        R = np.asarray(R, np.float64)
+
+        # H^{-1} as a 4-index array: Hinv[i, j, l, m] = Cov(beta_ij, beta_lm)
+        Hinv = self.H_inverse().reshape(self.n, self.J, self.n, self.J)
+
+        M = np.empty((len(R), self.n, self.n))
+        for k in range(len(R)):
+            # sum over m first (Hinv @ R_k), then over j
+            M[k] = np.einsum('j,ijl->il', R[k], Hinv @ R[k])
+        return M
+
+    def _table(self, C, R):
+        '''
+        Mean and posterior variance of F_sk = sum_ij C_si beta_ij R_kj for
+        every row C_s of C [S, 23] and every row R_k of R [K, J]: two tables
+        [S, K]. The variance of F_sk is C_s^T M_k C_s, with M_k the
+        covariance of the 23 numbers sum_j beta_ij R_kj (see _covariances).
+        '''
+        C = np.atleast_2d(np.asarray(C, np.float64))
+        R = np.atleast_2d(np.asarray(R, np.float64))
+        B = self.beta.reshape(self.n, self.J)
+        F = C @ B @ R.T
+        M = self._covariances(R)
+        V = np.einsum('si,kil,sl->sk', C, M, C)
+        return F, V
+
+    def cross_sections(self, C, I):
+        '''The bin cross sections F = C @ B @ I.T only, without variances: [S, K].'''
+        return np.asarray(C, np.float64) @ self.beta.reshape(self.n, self.J) @ np.asarray(I, np.float64).T
+
+    def predict(self, C, I):
+        '''
+        The cross sections in the bins and their posterior variances (fit
+        uncertainty), two tables [S, K]: C [S, 23] the monomials of each
+        HEFT point, I [K, J] the basis integrals over each bin
+        (basis.integrals(edges)).
+        '''
+        return self._table(C, I)
 
     def density(self, C, m):
-        '''d sigma / dm at the masses m (one per row of C), and its variance.'''
-        return self._linear(C, self.basis.values(m))
+        '''
+        d sigma / dm (pb/GeV) and its posterior variance at the masses m for
+        each HEFT point (rows of C [S, 23]): two tables [S, len(m)].
+        '''
+        return self._table(C, self.basis.values(m))
 
     def coefficients(self, m):
         '''
@@ -367,23 +472,29 @@ class SmoothHEFT:
         standard deviations: two arrays [len(m), 23].
         '''
         V = self.basis.values(m)                        # [M, J]
-        B = self.beta.reshape(self.n, self.J)
-        a = V @ B.T
-        Hinv = self.H_inverse()
-        sd = np.empty_like(a)
-        for i in range(self.n):
-            b = slice(i * self.J, (i + 1) * self.J)
-            sd[:, i] = np.sqrt(np.einsum('mj,jk,mk->m', V, Hinv[b, b], V))
+        a = V @ self.beta.reshape(self.n, self.J).T
+        M = self._covariances(V)                        # [M, 23, 23]
+        sd = np.sqrt(np.einsum('mii->mi', M))           # the diagonals
         return a, sd
 
-    def coefficient_integrals(self, I_bins):
-        '''The integrals of the 23 a_i over bins (rows of I_bins): [K, 23].'''
-        return I_bins @ self.beta.reshape(self.n, self.J).T
+    def coefficient_integrals(self, I, covariance=False):
+        '''
+        The integrals A_ki of the 23 a_i over the bins (rows of I [K, J]):
+        an array [K, 23]. With covariance=True also their posterior
+        covariances, an array [K, 23, 23].
+        '''
+        I = np.asarray(I, np.float64)
+        A = I @ self.beta.reshape(self.n, self.J).T
+        if covariance:
+            return A, self._covariances(I)
+        return A
 
     def state(self):
+        '''What a saved model needs (heft_smooth.ipynb adds eps_poly and eps).'''
         return {'beta': self.beta, 'lam': self.lam, 'H': self.H,
                 'breaks': self.basis.breaks, 'threshold': self.basis.threshold,
-                'm_lo': self.basis.m_lo, 'm_hi': self.basis.m_hi}
+                'm_lo': self.basis.m_lo, 'm_hi': self.basis.m_hi,
+                'chi2': self.chi2(), 'lnZ': self.log_evidence()}
 
     # ------------------------------------------------------------------------
     # Using a saved model
@@ -395,27 +506,36 @@ class SmoothHEFT:
         (runs/SMOOTH_<tag>/smooth_model.npz). No data are needed.
 
             model = SmoothHEFT.load('runs/SMOOTH_J40/smooth_model.npz')
+
+        A loaded model predicts; chi2() and log_evidence() return the values
+        stored at the fit (if the file has them).
         '''
         d = np.load(filename)
         basis = SplineBasis(n_basis=len(d['breaks']) + 2, m_lo=float(d['m_lo']),
                             m_hi=float(d['m_hi']), threshold=bool(d['threshold']))
         if not np.allclose(basis.breaks, d['breaks']):
             raise ValueError('SmoothHEFT.load: the stored breakpoints do not match')
+
         model = cls(basis)
         model.beta, model.lam, model.H = d['beta'], d['lam'], d['H']
         model.L = np.linalg.cholesky(model.H)
         model._Hinv = None
-        # the discrepancy: ln epsilon is a quadratic in u = (m - 855 GeV)/600 GeV
+
+        # the model-error term: ln epsilon is a quadratic in u = (m - 855 GeV)/600 GeV
         model.eps_poly = d['eps_poly'] if 'eps_poly' in d else None
+
+        # chi2 and ln Z at the fit (files written before Dec 8 2026 lack them)
+        model.stored = {key: float(d[key]) for key in ('chi2', 'lnZ') if key in d}
         return model
 
     def epsilon(self, m):
-        '''The discrepancy coefficient epsilon(m) (a fraction), at the masses m.'''
+        '''The model-error coefficient epsilon(m) (a fraction), at the masses m.'''
         if getattr(self, 'eps_poly', None) is None:
-            raise ValueError('this model has no discrepancy stored')
+            raise ValueError('this model has no model-error term stored')
         return np.exp(np.polyval(self.eps_poly, (np.asarray(m, np.float64) - 855.0) / 600.0))
 
-    def spectrum(self, theta, edges=255.0 + 15.0 * np.arange(81), discrepancy=True):
+    def spectrum(self, theta, edges=255.0 + 15.0 * np.arange(81), model_error=True,
+                 discrepancy=None):
         '''
         The cross section (pb) in the bins [edges[k], edges[k+1]] for each HEFT
         point theta = (klambda, ct, ctt, cggh, cgghh), with its uncertainty.
@@ -425,25 +545,35 @@ class SmoothHEFT:
         theta       : array [5] or [N, 5].
         edges       : bin edges in GeV, within 250-1455 GeV (default: the 80
                       bins of 15 GeV from 255 to 1455 GeV).
-        discrepancy : include the model-error term in the uncertainty.
+        model_error : include the model-error term in the uncertainty.
+        discrepancy : the old name of model_error, still accepted.
 
         Returns (sigma, sd), each of shape [N, n_bins]: the posterior mean and
         the standard deviation of the model (fit uncertainty, and if asked the
-        discrepancy). The Poisson noise of a POWHEG sample is NOT included.
+        model-error term). The Poisson noise of a POWHEG sample is NOT
+        included.
+
+        The model-error term of a bin is epsilon(m) * sum_i |C_i A_ki|, with
+        epsilon taken at the bin centre: meant for bins of about 15 GeV. For a
+        wide bin, sum the 15 GeV bins instead.
         '''
+        if discrepancy is not None:
+            model_error = discrepancy
+
         theta = np.atleast_2d(np.asarray(theta, np.float64))
         edges = np.asarray(edges, np.float64)
-        N, K = len(theta), len(edges) - 1
         C = heft_monomials(theta)                               # [N, 23]
         I = self.basis.integrals(edges)                         # [K, J]
-        # every (point, bin) pair is one row: C repeated K times, I tiled N times
-        f, v = self.predict(np.repeat(C, K, axis=0), np.tile(I, (N, 1)))
-        f, v = f.reshape(N, K), v.reshape(N, K)
-        if discrepancy:
+        F, V = self.predict(C, I)
+
+        if model_error:
+            # sum_i |C_i A_ki| = (|C| @ |A|^T)_sk
             A = self.coefficient_integrals(I)                   # [K, 23]
-            S = np.abs(C[:, None, :] * A[None]).sum(2)          # sum_i |C_i a_ik|
-            v = v + (self.epsilon(0.5 * (edges[:-1] + edges[1:]))[None] * S)**2
-        return f, np.sqrt(v)
+            S = np.abs(C) @ np.abs(A).T
+            eps = self.epsilon(0.5 * (edges[:-1] + edges[1:]))  # at the bin centres
+            V = V + (eps[None] * S)**2
+
+        return F, np.sqrt(V)
 
     def dsigma_dm(self, theta, m):
         '''
@@ -451,11 +581,9 @@ class SmoothHEFT:
         arrays [N, len(m)] of the posterior mean and its standard deviation
         (fit uncertainty only).
         '''
-        theta = np.atleast_2d(np.asarray(theta, np.float64))
-        m = np.atleast_1d(np.asarray(m, np.float64))
         C = heft_monomials(theta)
-        f, v = self.density(np.repeat(C, len(m), axis=0), np.tile(m, len(C)))
-        return f.reshape(len(C), len(m)), np.sqrt(v).reshape(len(C), len(m))
+        F, V = self.density(C, m)
+        return F, np.sqrt(V)
 
 
 def heft_monomials(theta):

@@ -1,0 +1,344 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{mathpazo}
+\usepackage{amsmath,amssymb,bm}
+\usepackage{microtype}
+\usepackage[dvipsnames]{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage{enumitem}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true,linkcolor=MidnightBlue,citecolor=MidnightBlue,urlcolor=MidnightBlue}
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\file}[1]{\nolinkurl{#1}}
+\newcommand{\bb}{\bm\beta}
+\newcommand{\bh}{\hat{\bm\beta}}
+\newcommand{\tv}{\bm t}
+\newcommand{\hv}{\bm h}
+\newcommand{\T}{^{\mathsf T}}
+
+\definecolor{trainable}{HTML}{1B6CA8}
+\definecolor{physics}{HTML}{2E933C}
+\definecolor{datac}{HTML}{7B4EA3}
+\definecolor{warn}{HTML}{C0392B}
+\newtcolorbox{keyidea}[1][]{enhanced,breakable,colback=physics!6,colframe=physics!70!black,
+  fonttitle=\bfseries,title={#1},boxrule=0.6pt,arc=2pt,left=6pt,right=6pt}
+\newtcolorbox{aside}[1][]{enhanced,breakable,colback=trainable!5,colframe=trainable!70!black,
+  fonttitle=\bfseries,title={#1},boxrule=0.6pt,arc=2pt,left=6pt,right=6pt}
+\newtcolorbox{assume}[1][]{enhanced,breakable,colback=datac!5,colframe=datac!70!black,
+  fonttitle=\bfseries,title={#1},boxrule=0.6pt,arc=2pt,left=6pt,right=6pt}
+\newtcolorbox{watch}[1][]{enhanced,breakable,colback=warn!5,colframe=warn!70!black,
+  fonttitle=\bfseries,title={#1},boxrule=0.6pt,arc=2pt,left=6pt,right=6pt}
+\setlist{itemsep=2pt,topsep=3pt}
+
+\title{\textbf{Gaussian likelihood $\times$ Gaussian prior}\\[4pt]
+\large The posterior, the evidence and the choice of $\lambda_i$ in the smooth model, step by step}
+\author{P.~Bhat, N.~De~Filippis, K.F.~Johnson, H.B.~Prosper, R.~Starnes}
+\date{Working note, November 18, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{keyidea}[Summary]
+For a model linear in its parameters $\bb$, with a Gaussian likelihood and a Gaussian prior,
+the product likelihood $\times$ prior is $e^{-E(\bb)}$ with $E$ \emph{quadratic} in $\bb$.
+Completing the square (or, equivalently, minimising $E$ and expanding about the minimum, \S\ref{sec:minimise})
+gives everything at once:
+\begin{itemize}
+\item the posterior is exactly $\mathcal N(\bh, H^{-1})$, with $H = \Phi\T W\Phi + \Lambda$ and $\bh = H^{-1}\Phi\T W\tv$;
+\item the evidence is a Gaussian integral, $\ln p(\tv\mid\Lambda) = -\tfrac12\chi^2(\bh) - \tfrac12\bh\T\Lambda\bh
+  + \tfrac12\ln\det\Lambda - \tfrac12\ln\det H + \text{const}$;
+\item setting $\partial\ln p/\partial\lambda_i = 0$ gives MacKay's update $\lambda_i = \gamma_i/(\bh_i\T Q\bh_i)$,
+  which is what \code{SmoothHEFT.fit} iterates.
+\end{itemize}
+Both the closed-form evidence and the fixed point were checked numerically (\S\ref{sec:check}).
+\end{keyidea}
+
+\section{Setup and notation}
+
+\begin{assume}[What is assumed]
+\begin{enumerate}
+\item The model is linear: the prediction for data row $r$ is $f_r = \bm\phi_r\T\bb$, i.e.\ $\bm f = \Phi\bb$, with
+  $\Phi$ the $N\times P$ design matrix. (In the smooth model, $P = 23\times 40 = 920$ and row $r$ of $\Phi$ is
+  $\bm C_s\otimes\bm I_k$, the monomials of spectrum $s$ times the basis integrals over bin $k$.)
+\item The data $\tv$ are Gaussian about the prediction with \emph{known} variances $v_r$; $W = \mathrm{diag}(1/v_r)$.
+  In the smooth model the variances are the Poisson variances of the model's prediction, updated between fits
+  (iteratively reweighted least squares); within one fit, $W$ is fixed.
+\item The prior is Gaussian with mean zero and precision (inverse covariance) $\Lambda$, a symmetric
+  positive-definite $P\times P$ matrix.
+\end{enumerate}
+\end{assume}
+
+\noindent The two densities are
+\begin{align}
+p(\tv\mid\bb) &= (2\pi)^{-N/2}(\det W)^{1/2}\exp\!\big[-\tfrac12(\tv-\Phi\bb)\T W(\tv-\Phi\bb)\big],\label{eq:like}\\
+\pi(\bb\mid\Lambda) &= (2\pi)^{-P/2}(\det\Lambda)^{1/2}\exp\!\big[-\tfrac12\bb\T\Lambda\bb\big].\label{eq:prior}
+\end{align}
+The prefactors are the normalisations: a Gaussian with covariance $\Sigma$ has
+$(2\pi)^{-d/2}(\det\Sigma)^{-1/2}$, and $\det\Sigma^{-1} = 1/\det\Sigma$, so a precision matrix enters as
+$(\det\Lambda)^{+1/2}$. Two abbreviations, with their names in \file{dihiggs/smooth.py}:
+\begin{equation}
+G \equiv \Phi\T W\Phi \quad(\code{self.G}),\qquad \hv \equiv \Phi\T W\tv \quad(\code{self.h}),\qquad
+H \equiv G + \Lambda \quad(\code{self.H}).
+\end{equation}
+$G$ is the curvature of $\tfrac12\chi^2$, i.e.\ the Fisher information of $\bb$; $H$ adds the prior's curvature.
+
+\section{The product, and completing the square}
+
+Write likelihood $\times$ prior as $(\text{prefactors})\times e^{-E(\bb)}$, with
+\begin{equation}
+E(\bb) = \tfrac12(\tv-\Phi\bb)\T W(\tv-\Phi\bb) + \tfrac12\bb\T\Lambda\bb.
+\end{equation}
+\textbf{Expand the first term.} Since $W$ is symmetric, $\tv\T W\Phi\bb$ and $\bb\T\Phi\T W\tv$ are the same number, so
+\begin{equation}
+(\tv-\Phi\bb)\T W(\tv-\Phi\bb) = \tv\T W\tv - 2\bb\T\Phi\T W\tv + \bb\T\Phi\T W\Phi\bb
+ = \tv\T W\tv - 2\bb\T\hv + \bb\T G\bb .
+\end{equation}
+\textbf{Add the prior term} and collect the quadratic pieces:
+\begin{equation}
+E(\bb) = \tfrac12\tv\T W\tv - \bb\T\hv + \tfrac12\bb\T(G+\Lambda)\bb
+       = \tfrac12\tv\T W\tv - \bb\T\hv + \tfrac12\bb\T H\bb .
+\label{eq:Equad}
+\end{equation}
+\textbf{Complete the square.} Define $\bh \equiv H^{-1}\hv$, so that $\hv = H\bh$. Then
+\begin{equation}
+\tfrac12(\bb-\bh)\T H(\bb-\bh) = \tfrac12\bb\T H\bb - \bb\T H\bh + \tfrac12\bh\T H\bh
+ = \tfrac12\bb\T H\bb - \bb\T\hv + \tfrac12\bh\T H\bh ,
+\end{equation}
+where again the two cross terms $\tfrac12\bb\T H\bh$ and $\tfrac12\bh\T H\bb$ are equal because $H$ is symmetric.
+Comparing with \eqref{eq:Equad}, the first two terms match, so
+\begin{equation}
+\boxed{\;E(\bb) = \tfrac12(\bb-\bh)\T H(\bb-\bh) + E(\bh),\qquad
+E(\bh) = \tfrac12\tv\T W\tv - \tfrac12\bh\T H\bh .\;}
+\label{eq:square}
+\end{equation}
+The scalar case is the familiar one: $\tfrac12 a\beta^2 - b\beta = \tfrac12 a(\beta - b/a)^2 - b^2/2a$.
+
+\paragraph{What $E(\bh)$ is.} It is the value of $E$ at its minimum, i.e.\ the data misfit plus the prior penalty there:
+\begin{equation}
+E(\bh) = \tfrac12\chi^2(\bh) + \tfrac12\bh\T\Lambda\bh,\qquad \chi^2(\bh) = (\tv-\Phi\bh)\T W(\tv-\Phi\bh).
+\label{eq:Emin}
+\end{equation}
+This is just $E$'s definition evaluated at $\bh$; equivalently, put $\bb=\bh$ in \eqref{eq:Equad} and use
+$\bh\T\hv = \bh\T H\bh$ to recover the form in \eqref{eq:square}. (The code's \code{chi2()} computes
+$\chi^2(\bh) = \tv\T W\tv - 2\bh\T\hv + \bh\T G\bh$, which is the expansion above.)
+
+\section{An alternative route: minimise \texorpdfstring{$E(\bb)$}{E(beta)}}\label{sec:minimise}
+
+Completing the square is quick but can feel like a trick: one has to guess $\bh$. The same result follows
+mechanically from calculus, by finding the minimum of $E$ and expanding about it.
+
+\paragraph{Two derivatives.} Write the components explicitly, with $H$ symmetric ($H_{jk} = H_{kj}$):
+\begin{align}
+\frac{\partial}{\partial\beta_m}\big(\bb\T\hv\big) &= \frac{\partial}{\partial\beta_m}\sum_j\beta_j h_j = h_m,\\
+\frac{\partial}{\partial\beta_m}\big(\tfrac12\bb\T H\bb\big) &= \frac{\partial}{\partial\beta_m}\,\tfrac12\sum_{j,k}\beta_jH_{jk}\beta_k
+ = \tfrac12\Big(\sum_k H_{mk}\beta_k + \sum_j\beta_jH_{jm}\Big) = (H\bb)_m .
+\end{align}
+The two sums in the second line arise because $\beta_m$ appears both as the left and as the right factor; they
+are equal because $H$ is symmetric. In vector form, $\nabla(\bb\T\hv) = \hv$ and
+$\nabla(\tfrac12\bb\T H\bb) = H\bb$, the matrix versions of $d(b\beta)/d\beta = b$ and $d(\tfrac12a\beta^2)/d\beta = a\beta$.
+
+\paragraph{The gradient and the minimum.} From \eqref{eq:Equad},
+\begin{equation}
+\nabla E(\bb) = -\hv + H\bb .
+\end{equation}
+Setting it to zero gives the \emph{normal equations}
+\begin{equation}
+H\bh = \hv,\qquad\text{i.e.}\qquad (\Phi\T W\Phi + \Lambda)\,\bh = \Phi\T W\tv,
+\qquad\bh = H^{-1}\hv,
+\end{equation}
+the same $\bh$ as before, now derived rather than guessed. (With $\Lambda = 0$ these are the normal equations of
+weighted least squares.) It is the unique minimum because the second derivative is positive definite.
+
+\paragraph{The second derivative.} Differentiating $\nabla E$ once more,
+\begin{equation}
+\frac{\partial^2E}{\partial\beta_m\,\partial\beta_n} = H_{mn},
+\end{equation}
+a constant matrix, independent of $\bb$: the Hessian of $E$ is $H$. All third and higher derivatives vanish.
+
+\paragraph{Taylor expansion about the minimum.} For any function, expanding about $\bh$,
+\begin{equation}
+E(\bb) = E(\bh) + \nabla E(\bh)\T(\bb-\bh) + \tfrac12(\bb-\bh)\T H(\bb-\bh) + \text{(third- and higher-order terms)}.
+\end{equation}
+Here the gradient term vanishes because $\bh$ is the minimum, and the higher-order terms vanish because $E$ is
+quadratic. So the expansion terminates, and is \emph{exact}:
+\begin{equation}
+E(\bb) = E(\bh) + \tfrac12(\bb-\bh)\T H(\bb-\bh),
+\end{equation}
+which is \eqref{eq:square}. The value at the minimum follows by putting $\bb = \bh$ in \eqref{eq:Equad} and using
+$H\bh = \hv$:
+\begin{equation}
+E(\bh) = \tfrac12\tv\T W\tv - \bh\T\hv + \tfrac12\bh\T\hv = \tfrac12\tv\T W\tv - \tfrac12\bh\T\hv ,
+\end{equation}
+the same as $\tfrac12\tv\T W\tv - \tfrac12\bh\T H\bh$ in \eqref{eq:square}. From here the posterior and the
+evidence follow exactly as below.
+
+\begin{aside}[Why this route is worth knowing]
+It is the \emph{Laplace approximation}: find the minimum of $E = -\ln(\text{likelihood}\times\text{prior})$, take the
+Hessian there as the posterior precision, and use the Gaussian integral for the evidence. For a nonlinear model,
+such as a neural network, $E$ is not quadratic, the third- and higher-order terms do not vanish, and the result
+is only approximate (this is what \file{dihiggs/laplace.py} does around each network). For a model linear in
+$\bb$, such as the smooth model, the Laplace approximation is exact. It is also how $\bh$ is computed in
+practice: \code{SmoothHEFT.\_solve} solves the normal equations $H\bh = \hv$ by a Cholesky factorisation
+$H = LL\T$ and two triangular solves, never forming $H^{-1}$.
+\end{aside}
+
+\section{The posterior}
+
+By Bayes' theorem, $p(\bb\mid\tv,\Lambda)\propto p(\tv\mid\bb)\,\pi(\bb\mid\Lambda)\propto e^{-E(\bb)}$. Everything
+in \eqref{eq:square} except the first term is independent of $\bb$, so
+\begin{equation}
+p(\bb\mid\tv,\Lambda)\propto\exp\!\big[-\tfrac12(\bb-\bh)\T H(\bb-\bh)\big]
+\quad\Longrightarrow\quad
+\bb\mid\tv\sim\mathcal N\big(\bh,\;H^{-1}\big).
+\end{equation}
+
+\begin{keyidea}[Three readings of the result]
+\begin{itemize}
+\item \textbf{Precisions add.} Posterior precision = data precision $G$ + prior precision $\Lambda$.
+\item \textbf{The mean is a precision-weighted compromise.} $\bh = (G+\Lambda)^{-1}G\,\bm b_{\rm LS}$, where
+  $\bm b_{\rm LS} = G^{-1}\hv$ is the weighted least-squares solution (when $G$ is invertible). With $\Lambda\to0$ we
+  recover least squares; a strong prior pulls $\bh$ towards the prior mean, here $\bm 0$ in the penalised directions.
+\item \textbf{Exactness.} No approximation was made: the posterior is Gaussian because $E$ is exactly quadratic, which
+  in turn is because the model is linear in $\bb$. (For a neural network, $E$ is not quadratic and the same
+  formulae are only the Laplace approximation.)
+\end{itemize}
+\end{keyidea}
+
+\section{The Gaussian integral}
+
+We need $\int\exp[-\tfrac12(\bb-\bh)\T H(\bb-\bh)]\,d^P\beta$. Shift $\bm u = \bb-\bh$ (Jacobian 1). Diagonalise the
+symmetric matrix $H = U D U\T$, with $U$ orthogonal and $D = \mathrm{diag}(d_1,\dots,d_P)$, all $d_j > 0$. Rotate,
+$\bm y = U\T\bm u$; the Jacobian is $|\det U| = 1$, and $\bm u\T H\bm u = \bm y\T D\bm y = \sum_j d_j y_j^2$. The
+integral factorises into one-dimensional Gaussians:
+\begin{equation}
+\int e^{-\frac12\bm u\T H\bm u}\,d^P u = \prod_{j=1}^{P}\int_{-\infty}^{\infty}e^{-\frac12 d_j y_j^2}\,dy_j
+ = \prod_{j=1}^{P}\sqrt{\frac{2\pi}{d_j}} = \frac{(2\pi)^{P/2}}{(\det H)^{1/2}},
+\label{eq:gauss}
+\end{equation}
+using $\int e^{-a y^2/2}dy = \sqrt{2\pi/a}$ and $\prod_j d_j = \det H$. This also shows why every eigenvalue of $H$
+must be strictly positive: a zero eigenvalue makes one factor infinite.
+
+\section{The evidence}
+
+The evidence (marginal likelihood) for the prior $\Lambda$ is likelihood $\times$ prior integrated over $\bb$. Using
+\eqref{eq:like}, \eqref{eq:prior}, \eqref{eq:square} and \eqref{eq:gauss}:
+\begin{align}
+p(\tv\mid\Lambda) &= \int p(\tv\mid\bb)\,\pi(\bb\mid\Lambda)\,d^P\beta \nonumber\\
+&= (2\pi)^{-N/2}(\det W)^{1/2}\,(2\pi)^{-P/2}(\det\Lambda)^{1/2}\;e^{-E(\bh)}\int e^{-\frac12(\bb-\bh)\T H(\bb-\bh)}d^P\beta\nonumber\\
+&= (2\pi)^{-N/2}(\det W)^{1/2}\;\frac{(\det\Lambda)^{1/2}}{(\det H)^{1/2}}\;e^{-E(\bh)} .
+\end{align}
+The factors $(2\pi)^{\mp P/2}$ cancel. Taking the logarithm and using \eqref{eq:Emin},
+\begin{equation}
+\boxed{\;\ln p(\tv\mid\Lambda) = -\tfrac12\chi^2(\bh) - \tfrac12\bh\T\Lambda\bh + \tfrac12\ln\det\Lambda
+ - \tfrac12\ln\det H \;\underbrace{+\;\tfrac12\ln\det W - \tfrac N2\ln 2\pi}_{\text{independent of }\Lambda}\;}
+\label{eq:evidence}
+\end{equation}
+This is \code{SmoothHEFT.log\_evidence()}, which omits the last two terms because they do not depend on $\Lambda$.
+
+\begin{aside}[Fit versus Occam factor]
+The first two terms reward fitting the data, and are largest for a weak prior. The last two,
+\[
+\tfrac12\ln\det\Lambda - \tfrac12\ln\det H = -\tfrac12\ln\det\!\big(I + \Lambda^{-1}G\big),
+\]
+are the logarithm of the ratio of posterior to prior volume (the ``Occam factor''): $(\det H)^{-1/2}$ measures how
+small the posterior region is, $(\det\Lambda)^{-1/2}$ how large the prior region is. A weak prior spreads its
+probability over a large volume, most of which the data rule out, and is penalised for it. The maximum of the
+evidence balances the two. (The identity follows from $H = \Lambda(I + \Lambda^{-1}G)$ and
+$\det(AB) = \det A\det B$.)
+\end{aside}
+
+\section{Why the prior must be proper, and the ridge term}
+
+In the smooth model the prior is block diagonal, one $40\times40$ block per coefficient function $a_i$:
+\begin{equation}
+\Lambda_i = \lambda_i Q + r_i I,\qquad Q = D\T D,
+\end{equation}
+where $D$ is the $38\times40$ second-difference matrix, so $\bb_i\T Q\,\bb_i = \sum_j(\beta_{ij}-2\beta_{i,j-1}+\beta_{i,j-2})^2$.
+$Q$ has rank 38: its null space is spanned by $\beta_{ij} = 1$ and $\beta_{ij} = j$ (constant and linear in the index),
+whose second differences vanish.
+
+\begin{watch}[Without the ridge ($r_i = 0$)]
+$\det\Lambda_i = 0$, so the prior \eqref{eq:prior} cannot be normalised (along the two null directions it is flat over
+an infinite range), and $\tfrac12\ln\det\Lambda = -\infty$ in \eqref{eq:evidence}. The evidence is undefined.
+\end{watch}
+
+\noindent With the ridge, let $q_1,\dots,q_{38} > 0$ be the nonzero eigenvalues of $Q$. The eigenvalues of
+$\Lambda_i$ are $\lambda_i q_k + r_i$ and $r_i$ (twice), so for $r_i\ll\lambda_i q_k$,
+\begin{equation}
+\ln\det\Lambda_i = \sum_{k=1}^{38}\ln(\lambda_i q_k + r_i) + 2\ln r_i
+\;\approx\; 38\ln\lambda_i + \sum_k\ln q_k + 2\ln r_i .
+\end{equation}
+Only $38\ln\lambda_i$ depends on $\lambda_i$; the term $2\ln r_i$ is a constant that cancels when two values of
+$\lambda_i$ are compared. So the ridge makes the evidence finite without moving its maximum. In the code
+$r_i = 10^{-10}\times$ the mean diagonal element of function $i$'s block of $G$ (\code{ridge\_i}). Dropping the
+infinite factor and keeping the product of the 38 nonzero eigenvalues (a ``pseudo-determinant'', as in REML
+smoothing) gives the same $\lambda_i$.
+
+\section{Maximising the evidence: MacKay's update}
+
+\paragraph{Two matrix identities.} For a symmetric positive-definite $A(\lambda)$,
+\begin{equation}
+\frac{\partial}{\partial\lambda}\ln\det A = \mathrm{tr}\!\Big(A^{-1}\frac{\partial A}{\partial\lambda}\Big)
+\label{eq:dlogdet}
+\end{equation}
+(in the eigenbasis, $\ln\det A = \sum_k\ln a_k$ and each $\partial\ln a_k = \partial a_k/a_k$). And
+$\partial\Lambda/\partial\lambda_i = Q$ placed in block $i$, zero elsewhere; likewise $\partial H/\partial\lambda_i$,
+since $G$ does not depend on $\lambda_i$.
+
+\paragraph{The fit terms: no need to differentiate $\bh$.} $\bh$ depends on $\lambda_i$, but it is the minimum of
+$E(\bb;\lambda_i)$, where $\partial E/\partial\bb = 0$. By the chain rule,
+\begin{equation}
+\frac{d}{d\lambda_i}E\big(\bh(\lambda_i);\lambda_i\big) = \underbrace{\frac{\partial E}{\partial\bb}\Big|_{\bh}}_{=\,0}
+\cdot\frac{d\bh}{d\lambda_i} + \frac{\partial E}{\partial\lambda_i}\Big|_{\bh}
+= \tfrac12\bh_i\T Q\,\bh_i ,
+\end{equation}
+because $\lambda_i$ appears explicitly in $E$ only through $\tfrac12\lambda_i\bb_i\T Q\bb_i$ (the ``envelope
+theorem'').
+
+\paragraph{The determinant terms.} By \eqref{eq:dlogdet},
+\begin{equation}
+\frac{\partial}{\partial\lambda_i}\tfrac12\ln\det\Lambda = \tfrac12\mathrm{tr}(\Lambda_i^{-1}Q)
+ = \tfrac12\sum_{k=1}^{38}\frac{q_k}{\lambda_i q_k + r_i}\approx\frac{38}{2\lambda_i},\qquad
+\frac{\partial}{\partial\lambda_i}\tfrac12\ln\det H = \tfrac12\mathrm{tr}\big[(H^{-1})_{ii}\,Q\big],
+\end{equation}
+where $(H^{-1})_{ii}$ is block $i$ of the posterior covariance. The null directions of $Q$ contribute nothing to
+either trace.
+
+\paragraph{The stationarity condition.} Setting $\partial\ln p/\partial\lambda_i = 0$ and multiplying by $2\lambda_i$:
+\begin{equation}
+\lambda_i\,\bh_i\T Q\,\bh_i = \underbrace{38 - \lambda_i\,\mathrm{tr}\big[(H^{-1})_{ii}Q\big]}_{\equiv\;\gamma_i}
+\qquad\Longrightarrow\qquad
+\boxed{\;\lambda_i = \frac{\gamma_i}{\bh_i\T Q\,\bh_i}\;}
+\end{equation}
+This is not a closed-form solution, since $\gamma_i$ and $\bh$ depend on $\lambda_i$; \code{fit} iterates it (with
+damping in $\ln\lambda_i$) to the fixed point. \code{gamma()} computes $\gamma_i$ and \code{rank\_Q} is the 38.
+
+\begin{aside}[What $\gamma_i$ counts]
+Take the simplest case, $\Lambda = \lambda I$, and let $g_k$ be the eigenvalues of $G$. Then
+$\gamma = P - \lambda\,\mathrm{tr}H^{-1} = \sum_k\big[1 - \lambda/(g_k+\lambda)\big] = \sum_k g_k/(g_k+\lambda)$.
+Each direction contributes $\approx1$ if the data determine it ($g_k\gg\lambda$) and $\approx0$ if the prior does
+($g_k\ll\lambda$). So $\gamma$ is the \emph{effective number of parameters determined by the data}. The condition
+$\lambda\,\bh\T\bh = \gamma$ then says: the prior variance $1/\lambda$ equals the mean square of the
+$\gamma$ well-determined components, $\bh\T\bh/\gamma$, i.e.\ the prior's width is set by the size of what the data
+actually measured.
+\end{aside}
+
+\begin{watch}[A correction for appendix A.3]
+In the smooth model $\gamma_i$ counts only the 38 \emph{penalised} directions of function $i$, because the trace
+runs over the range of $Q$. The fitted model has $\sum_i\gamma_i = 602$ (\file{runs/SMOOTH_J40/summary.json}), out of
+$23\times38 = 874$ penalised directions. The $23\times2 = 46$ null directions (the constant and linear trends) are
+not penalised at all, so the data determine them too, and the effective number of parameters is
+$\approx 602 + 46 = 648$ of 920. Appendix A.3 says ``the data determine about 600 of the 920 parameter
+combinations''; it should say about 650.
+\end{watch}
+
+\section{Numerical check}\label{sec:check}
+
+A short script (not in the repository) compared the closed form \eqref{eq:evidence} with direct numerical
+integration of likelihood $\times$ prior for $N = 30$, $P = 2$, a non-diagonal $\Lambda$ and unequal variances:
+$\ln p = -44.27500455681606$ (closed form) and $-44.275004556816064$ (integration). For a 12-function spline fit with
+$\Lambda = \lambda Q + rI$, MacKay's iteration converged to $\lambda = 31.51$ with $\gamma = 4.66$, while a grid
+search of \eqref{eq:evidence} found its maximum at $\lambda = 31.48$, i.e.\ at the same point to the grid's
+resolution.
+
+\end{document}

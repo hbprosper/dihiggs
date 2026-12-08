@@ -56,12 +56,12 @@ prediction for a bin is the \emph{integral} of eq.~(\ref{eq:A:form}) over the bi
 bin centre:
 \begin{equation}
   f_{sk} = \int_{\text{bin }k}\frac{d\sigma}{dm}(m;\theta_s)\,dm
-  = \sum_{i=1}^{23}\sum_{j=1}^{J} C_i(\theta_s)\,\beta_{ij}\,I_{jk}, \qquad
-  I_{jk} = \int_{\text{bin }k}\phi(m)B_j(m)\,dm .
+  = \sum_{i=1}^{23}\sum_{j=1}^{J} C_i(\theta_s)\,\beta_{ij}\,I_{kj}, \qquad
+  I_{kj} = \int_{\text{bin }k}\phi(m)B_j(m)\,dm .
   \label{eq:A:linear}
 \end{equation}
 The model is therefore a genuine density in $m_{hh}$, and it is \emph{linear} in its $23J = 920$
-parameters $\beta_{ij}$. The integrals $I_{jk}$ are computed once by Gauss--Legendre quadrature. With
+parameters $\beta_{ij}$. The integrals $I_{kj}$ are computed once by Gauss--Legendre quadrature. With
 one box-shaped basis function per bin in place of the splines, eq.~(\ref{eq:A:linear}) becomes a fit of 23
 independent numbers per bin. This \emph{free fit} describes the data as well as any model of the
 form~(\ref{eq:A:form}) can, and serves as the benchmark below.
@@ -132,7 +132,7 @@ freedom~\cite{Wilks:1938}, with mean 1; no parameter is adjusted to the test spe
 over the test spectra is 1.57, for the smooth model and for the free fit alike (table~\ref{tab:A:accuracy}).
 Since the free fit is the best any model of the form~(\ref{eq:A:form}) can do, the excess over 1 is a property
 of the spectra, not of the model. It depends on how strongly the 23 terms cancel. With the
-\emph{cancellation ratio} of a spectrum, $R_s = \sum_k t_{sk}/\sum_k\sum_i|C_i(\theta_s)A_{ik}|$, where $A_{ik}$ is
+\emph{cancellation ratio} of a spectrum, $R_s = \sum_k t_{sk}/\sum_k\sum_i|C_i(\theta_s)A_{ki}|$, where $A_{ki}$ is
 the integral of $a_i$ over bin $k$, the fifth of the test spectra with the strongest cancellation
 ($R < 0.12$) has $\langle z^2\rangle = 1.70$ for the pulls with noise and fit uncertainty only, against 1.01 for
 the fifth with the weakest ($R > 0.73$). In the strongest-cancelling fifth the residuals of neighbouring bins
@@ -146,7 +146,7 @@ the relative error is amplified by $1/R$ where the terms cancel. The errors must
 since errors common to all runs would be absorbed into the $a_i$. We therefore add to the variance of each
 predicted bin the \emph{model-error term}
 \begin{equation}
-  s^2_\text{model} = \Big(\varepsilon(m_k)\sum_{i=1}^{23}\big|C_i(\theta)\,A_{ik}\big|\Big)^2 ,
+  s^2_\text{model} = \Big(\varepsilon(m_k)\sum_{i=1}^{23}\big|C_i(\theta)\,A_{ki}\big|\Big)^2 ,
   \label{eq:A:syst}
 \end{equation}
 in the spirit of the model discrepancy of Kennedy and O'Hagan~\cite{Kennedy:2001}. By the triangle inequality,

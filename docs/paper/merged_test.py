@@ -60,9 +60,15 @@ nS = len(T)
 # ------------------------------------------------------------------------------
 from dihiggs.smooth import SplineBasis
 basis = SplineBasis(40, threshold=True)
-sm30 = SmoothHEFT(basis).fit_poisson(C_m, basis.integrals(E30)[pair], t_m, q_m)
-f_s, _ = sm30.predict(np.repeat(C_t, 80, axis=0), np.tile(basis.integrals(E15), (nS, 1)))
-f_s = f_s.reshape(nS, 80)
+# the merged data as tables: one row per spectrum, one column per 30 GeV bin
+T30 = g.pivot(index='ID', columns='pair', values='sigma').to_numpy()     # [S, 40]
+use30 = ~np.isnan(T30)                                                  # False for incomplete pairs
+T30 = np.nan_to_num(T30)
+spec30 = g.drop_duplicates('ID').set_index('ID').sort_index()           # same order as T30
+C30, q30 = heft_monomials(spec30[THETA_COLS].to_numpy(np.float64)), spec30.quantum.to_numpy()
+
+sm30 = SmoothHEFT(basis).fit_poisson(C30, basis.integrals(E30), T30, q30, use=use30)
+f_s, _ = sm30.predict(C_t, basis.integrals(E15))                        # [nS, 80]
 
 A = np.zeros((40, 23))
 for k in range(40):

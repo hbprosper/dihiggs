@@ -438,8 +438,8 @@ $k = [e_k, e_{k+1}]$ of a spectrum at $\theta$ is therefore the integral of
 \cref{eq:factorised} over the bin, not its value at the centre:
 \begin{equation}
   f_k(\theta) = \int_{e_k}^{e_{k+1}}\frac{d\sigma}{dm}\,dm
-  = \sum_{i=1}^{23} C_i(\theta)\,A_{ik}, \qquad
-  A_{ik} = \int_{e_k}^{e_{k+1}} a_i\,dm = \sum_{j=1}^{J}\beta_{ij}\,I_{jk}, \qquad
+  = \sum_{i=1}^{23} C_i(\theta)\,A_{ki}, \qquad
+  A_{ki} = \int_{e_k}^{e_{k+1}} a_i\,dm = \sum_{j=1}^{J}\beta_{ij}\,I_{jk}, \qquad
   I_{jk} = \int_{e_k}^{e_{k+1}}\phi\,B_j\,dm .
   \label{eq:linear}
 \end{equation}
@@ -610,7 +610,7 @@ alone (0.51\%). And it is not the fit uncertainty, which is 3\% of the noise
 \paragraph{It grows with cancellation.} Define for each spectrum the \emph{cancellation
 ratio}
 \begin{equation}
-  R_s = \frac{\sum_k t_{sk}}{\sum_k\sum_i |C_i(\theta_s)A_{ik}|} ,
+  R_s = \frac{\sum_k t_{sk}}{\sum_k\sum_i |C_i(\theta_s)A_{ki}|} ,
   \label{eq:ratio}
 \end{equation}
 the total cross section divided by the sum of the magnitudes of its 23 terms. $R = 1$ when
@@ -702,13 +702,13 @@ the ``calibration'' is apparently redone with every run.
 \Cref{eq:relerr} suggests modelling the systematic as a random error, smooth in $m$, of
 relative size $\varepsilon(m)$ on each of the 23 terms. How the $\delta_i$ of one spectrum are
 correlated among themselves is unknown. Two limits bracket the possibilities. For the
-standard deviation of $\sum_iC_iA_{ik}\delta_i$ in bin $k$, with $A_{ik}$ the bin integral of
+standard deviation of $\sum_iC_iA_{ki}\delta_i$ in bin $k$, with $A_{ki}$ the bin integral of
 $a_i$:
 \begin{align}
   \text{independent } \delta_i:\quad & \delta_{sk} = \varepsilon(m_k)\Big[\sum_{i=1}^{23}
-    \big(C_i(\theta_s)A_{ik}\big)^2\Big]^{1/2}, \label{eq:quad}\\
+    \big(C_i(\theta_s)A_{ki}\big)^2\Big]^{1/2}, \label{eq:quad}\\
   \text{any correlation (upper bound):}\quad & \delta_{sk} = \varepsilon(m_k)\sum_{i=1}^{23}
-    \big|C_i(\theta_s)A_{ik}\big| . \label{eq:lin}
+    \big|C_i(\theta_s)A_{ki}\big| . \label{eq:lin}
 \end{align}
 The second line follows from the triangle inequality, since the standard deviation of a sum is
 at most the sum of the standard deviations. It is the largest standard deviation that relative
@@ -732,7 +732,7 @@ The coefficient $\varepsilon$ is determined on the 38,076 quick-test rows: singl
 were never used in the fit, about 480 per bin. In each bin $k$ we solve
 \begin{equation}
   \Big\langle \frac{(t - f)^2}{\snoise^2 + \sfit^2 + \varepsilon_k^2 S^2}\Big\rangle_{\text{rows in bin }k}
-  = 1, \qquad S = \sum_i|C_i(\theta)A_{ik}|,
+  = 1, \qquad S = \sum_i|C_i(\theta)A_{ki}|,
 \end{equation}
 for $\varepsilon_k \ge 0$ (by bisection; $\varepsilon_k = 0$ if the statistical errors alone
 already give $\langle z^2\rangle \le 1$, which happens in 5 of the 80 bins). Then
@@ -806,7 +806,7 @@ systematic, each determined on the quick-test rows. For a standard normal, $|z|<
 \label{sec:using_syst}
 
 \paragraph{One bin.} \code{model.spectrum(theta)} returns, for each bin, the prediction and
-$\sqrt{\sfit^2 + \delta^2}$; \code{discrepancy=False} gives $\sfit$ alone. To compare with a
+$\sqrt{\sfit^2 + \delta^2}$; \code{model\_error=False} gives $\sfit$ alone. To compare with a
 POWHEG sample, add its Poisson noise.
 
 \paragraph{Sums over bins.} The model-error term is treated as independent between bins, but
@@ -942,7 +942,7 @@ theta = [[1.0, 1.0, 0.0, 0.0, 0.0],      # (klambda, ct, ctt, cggh, cgghh): the 
 # cross section (pb) in the 80 bins of 15 GeV from 255 to 1455 GeV, and its
 # uncertainty: fit uncertainty and model-error term, added in quadrature
 sigma, sd = model.spectrum(theta)                     # arrays [2, 80]
-sigma, sd_fit = model.spectrum(theta, discrepancy=False)
+sigma, sd_fit = model.spectrum(theta, model_error=False)
 
 # any other binning within 250-1455 GeV
 sigma10, sd10 = model.spectrum(theta, edges=np.arange(260, 1451, 10))

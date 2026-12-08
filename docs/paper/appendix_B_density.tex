@@ -32,20 +32,22 @@ smooth activation makes the density smooth, where ReLU activations would make ea
 \label{app:B:quadrature}
 
 As for the smooth model, the prediction for bin $k$ is the integral of the density over the bin,
-$f_k(\theta) = \sum_i C_i(\theta)A_{ik}$ with $A_{ik} = \int_{\text{bin }k}a_i\,dm$. We compute $A_{ik}$ at every
+$f_k(\theta) = \sum_i C_i(\theta)A_{ki}$ with $A_{ki} = \int_{\text{bin }k}a_i\,dm$. We compute $A_{ki}$ at every
 training iteration by Gauss--Legendre quadrature with $n = 8$ nodes per bin,
 \begin{equation}
-  A_{ik} \simeq \sum_{g=1}^{n} w_{kg}\, a_i(m_{kg}),
+  A_{ki} \simeq h\sum_{g=1}^{n} w_g\, a_i(m_{kg}),\qquad m_{kg} = c_k + h\,x_g,
   \label{eq:B:gl}
 \end{equation}
-which is exact for polynomials of degree up to $2n - 1 = 15$. The nodes and weights are computed once, as the
+where $c_k$ is the centre of bin $k$, $h = 7.5$~GeV the half-width of every bin, and $x_g$, $w_g$ are the nodes and
+weights of the $n$-point Gauss--Legendre rule on $[-1, 1]$: the weights are the same in every bin, and only the nodes
+are shifted. The rule is exact for polynomials of degree up to $2n - 1 = 15$. The nodes and weights are computed once, as the
 eigenvalues and eigenvector components of a tridiagonal matrix~\cite{Golub:1969}. The accuracy of the quadrature
 matters because the loss sees only the sums~(\ref{eq:B:gl}): a quadrature error would not appear in the fit, but as a
 bias in the learned density. With eight nodes the relative error of a bin integral is below $3\times10^{-5}$, against
 $8\times10^{-4}$ for the model-error coefficient $\varepsilon$ at threshold; the trapezoid rule would need a spacing of
 about 1~GeV near threshold to reach $10^{-3}$. Because the $a_i$ depend on $m$ only, the network is evaluated at the
 640 fixed nodes once per iteration, whatever the number of training rows in the batch, and each row only selects
-row $k$ of the table $A_{ik}$.
+row $k$ of the table $A_{ki}$.
 
 \subsection{Training}
 \label{app:B:training}
@@ -124,7 +126,7 @@ neural-network density model.}
 \end{figure}
 
 \paragraph{Calibration and the model-error term.} The network has no fit uncertainty of its own; its pulls are computed with the
-Poisson noise and a model-error term of the form~(\ref{eq:A:syst}), with $A_{ik}$ from the network and $\varepsilon(m)$
+Poisson noise and a model-error term of the form~(\ref{eq:A:syst}), with $A_{ki}$ from the network and $\varepsilon(m)$
 determined on the held-out bins exactly as in appendix~\ref{app:A:syst}. Its $\varepsilon(m)$ agrees with the smooth model's
 from threshold to about 1~TeV (0.070\% and 0.077\% at 262~GeV; 0.275\% and 0.279\% at 600~GeV), and with either the pulls are
 calibrated at every degree of cancellation (table~\ref{tab:B:calibration}, figure~\ref{fig:B:calibration}). Two models built

@@ -15,6 +15,15 @@
 # Both take the same input rows x = (mhh, klambda, CT, CTT, CGGH, CGGHH), with
 # mhh = (m - 255 GeV)/1500 GeV at the bin centre, and return pb per bin, so the
 # training notebooks, drwho's tools and finetune.py work with either.
+#
+# Notation (as in the paper and in dihiggs/smooth.py): a_i(m) are the
+# coefficient FUNCTIONS (values at a mass m); A_ki is the integral of a_i over
+# bin k, so that the cross section of a HEFT point in bin k is
+# f_k = sum_i C_i A_ki, and for many points at once F = C @ A.T.
+#
+# Updated: Tue Dec 08 2026 HBP: layers built from a list (no exec); a = values,
+#          A = bin integrals throughout; spectrum and coefficient_integrals
+#          take any bin edges, as in smooth.py
 # ----------------------------------------------------------
 import torch
 import torch.nn as nn
@@ -43,6 +52,19 @@ class Sin(nn.Module):
 
     def forward(self, x):
         return torch.sin(x)
+
+
+def activation_class(name):
+    '''
+    The activation layer named by a string, as stored in the run configs:
+    'nn.ReLU', 'nn.SiLU', 'nn.Tanh' (classes of torch.nn) or 'Sin' (above).
+    getattr(nn, 'SiLU') is the same as writing nn.SiLU.
+    '''
+    if name == 'Sin':
+        return Sin
+    if name.startswith('nn.'):
+        return getattr(nn, name[len('nn.'):])
+    raise ValueError(f'unknown activation {name!r}')
 
 
 def monomials(theta):
@@ -97,12 +119,21 @@ class HEFTNet(mlp.Model):
         self.n_coeffs = n_coeffs
         self.monomial_fn = monomial_fn
 
-        # model the 23 functions a_i(m_hh) with a simple deep neural network
-        cmd = f'self.P = nn.Sequential(nn.Linear(1, width), {activation}(),'
+        # model the 23 functions a_i(m_hh) with a simple deep neural network:
+        # P has an input layer, `hidden` hidden layers and an output layer of
+        # n_coeffs values in (-1, 1) (tanh); Q is a single linear layer.
+        Act = activation_class(activation)
+
+        layers = [nn.Linear(1, width), Act()]
         for _ in range(hidden):
-            cmd += f'nn.Linear(width, width), {activation}(),'
-        cmd += 'nn.Linear(width, n_coeffs), nn.Tanh())'
-        exec(cmd)
+            layers += [nn.Linear(width, width), Act()]
+        layers += [nn.Linear(width, n_coeffs), nn.Tanh()]
+
+        # nn.Sequential(*layers) applies the layers in order; the * passes the
+        # list's elements as separate arguments. The layers are numbered 0, 1,
+        # 2, ... in this order, which fixes the parameter names in saved files
+        # (P.0.weight, P.0.bias, P.2.weight, ...).
+        self.P = nn.Sequential(*layers)
 
         self.Q = nn.Linear(1, n_coeffs)
 
@@ -113,16 +144,19 @@ class HEFTNet(mlp.Model):
         # vector of the 23 monomials C_i(theta), [N, 23]
         C = self.monomial_fn(x[:, 1:])
 
-        # compute coefficients with NN
-        A = self.coeffs(mhh)
+        # the 23 coefficient functions a_i at each row's mhh, [N, 23]. HEFTNet
+        # reads them as the cross section per 15 GeV bin at the bin centre (a
+        # VALUE, not an integral: see HEFTDensity for the integral)
+        a = self.coeffs(mhh)
 
-        # compute cross section(s) per 15 GeV bin
-        cross_section = (C * A).sum(dim=1)
+        # cross section per 15 GeV bin, sum_i C_i a_i, for each row
+        cross_section = (C * a).sum(dim=1)
 
         return cross_section
 
     def coeffs(self, x):
-        # must reshape input from (N, ) to (N, 1)
+        # the network's functions P_i(x) exp(Q_i(x)) at the inputs x: [N, n_coeffs].
+        # The layers take one input per row, so reshape x from (N, ) to (N, 1)
         x = x.view(-1, 1)
         P = self.P(x)
         Q = self.Q(x)
@@ -138,8 +172,8 @@ class HEFTDensity(HEFTNet):
     with phi(m) = sqrt(1 - 4 m_h^2/m^2) the two-body threshold factor (if
     threshold=True). forward(x) returns, for each input row, the integral of
     d sigma/dm = sum_i C_i(theta) a_i(m) over the bin whose centre is x:
-        f_k(theta) = sum_i C_i(theta) A_ik,   A_ik = integral of a_i over bin k,
-    and A_ik is computed by n_nodes-point Gauss-Legendre quadrature in each bin.
+        f_k(theta) = sum_i C_i(theta) A_ki,   A_ki = integral of a_i over bin k,
+    and A_ki is computed by n_nodes-point Gauss-Legendre quadrature in each bin.
 
     Because the a_i depend on m only, the network is evaluated at the fixed
     n_bins * n_nodes nodes once per call, however many rows there are; each
@@ -199,13 +233,33 @@ class HEFTDensity(HEFTNet):
             a = a * self.phi(m)[:, None]                 # [M, 1] broadcasts over the 23 columns
         return a
 
-    def bin_integrals(self):
-        '''The table A [n_bins, 23] of the integrals of the a_i over the bins (pb).'''
-        a = self.density_coeffs(self.m_nodes) * self.w_nodes[:, None]
+    def bin_integrals(self, edges=None):
+        '''
+        The table A [n_bins, 23] of the integrals of the a_i over the bins
+        (pb), A_ki = sum over the nodes m_g of bin k of w_g a_i(m_g). A tensor,
+        differentiable (used in training).
+
+        edges : None (default) for the model's own bins, whose nodes are
+                stored; or any bin edges in GeV, whose nodes are computed here
+                with the same n_nodes-point rule.
+        '''
+        if edges is None:
+            m, w = self.m_nodes, self.w_nodes
+        else:
+            m, w = bin_nodes(np.asarray(edges, dtype=np.float64), self.n_nodes)
+            m, w = m.to(self.m_nodes), w.to(self.w_nodes)    # same dtype and device as the model's
+
+        a = self.density_coeffs(m) * w[:, None]              # [n_bins * n_nodes, 23]
+
         # rows are ordered bin by bin, n_nodes per bin: sum over the nodes of each bin
-        return a.view(self.n_bins, self.n_nodes, self.n_coeffs).sum(dim=1)
+        return a.view(-1, self.n_nodes, self.n_coeffs).sum(dim=1)
 
     # ---- the smoothness (curvature) penalty ---------------------------------
+    # The same second differences as the spline model's prior: smooth.py
+    # penalises ||D beta_i||^2, the curvature of each function's spline
+    # COEFFICIENTS, with D = np.diff(np.eye(J), n=2, axis=0); here the same D
+    # acts on the network's function VALUES on a uniform grid,
+    # torch.diff(g, n=2, dim=0) = D g. Both act in the variable sqrt(m - 250).
     def curvature_penalty(self, n_points=1201):
         '''
         The mean over the functions of the relative curvature of the network's
@@ -214,8 +268,9 @@ class HEFTDensity(HEFTNet):
 
             R = (1/n) sum_i  sum_j (d^2 g_i/dz^2 at z_j)^2 / sum_j g_i(z_j)^2,
 
-        on n_points equally spaced values z_j of the network's input variable
-        from 255 GeV to 1455 GeV, the second derivative by second differences.
+        on n_points equally spaced values z_j (spacing h) of the network's input
+        variable from 255 GeV to 1455 GeV, the second derivative by second
+        differences, d^2 g/dz^2 at z_j = (g_{j+1} - 2 g_j + g_{j-1}) / h^2.
         With the default input z ~ sqrt(m - 250 GeV), this is the variable in
         which the spline model's smoothness prior acts (its knots are uniform
         in sqrt(m - 250)). The denominator is held fixed (detach), so the
@@ -229,7 +284,7 @@ class HEFTDensity(HEFTNet):
         z = torch.linspace(lo, hi, n_points, dtype=p.dtype, device=p.device)
         h = (hi - lo) / (n_points - 1)
         g = self.coeffs(z)                                    # [n_points, n_coeffs]
-        d2 = (g[2:] - 2 * g[1:-1] + g[:-2]) / h**2            # second differences / h^2
+        d2 = torch.diff(g, n=2, dim=0) / h**2                 # g[j+2] - 2 g[j+1] + g[j], over h^2
         return ((d2**2).sum(0) / (g.detach()**2).sum(0)).mean()
 
     # ---- the prediction for training rows -----------------------------------
@@ -239,6 +294,8 @@ class HEFTDensity(HEFTNet):
         # for each m, the number of interior edges at or below it, which is the
         # index of the bin that contains m (points outside the range go to the
         # first or last bin). This works for any binning, e.g. 30 GeV bins.
+        # (For the 15 GeV bins it gives the same index as the notebooks'
+        # np.rint(100 * mhh - 0.5), which assumes those bins.)
         m = M_LO + M_SCALE * x[:, 0]
         k = torch.bucketize(m, self.edges[1:-1].to(m.dtype), right=True)
         A = self.bin_integrals()                          # [n_bins, 23]
@@ -265,8 +322,22 @@ class HEFTDensity(HEFTNet):
         with torch.no_grad():
             return self.density_coeffs(self._tensor(np.atleast_1d(m))).cpu().numpy()
 
-    def spectrum(self, theta):
-        '''The cross section (pb) in each bin for each HEFT point: a numpy array [N, n_bins].'''
+    def coefficient_integrals(self, edges=None):
+        '''
+        The integrals A_ki of the 23 a_i over the bins: a numpy array
+        [n_bins, 23] (pb). edges: None for the model's own bins, or any bin
+        edges in GeV (as in SmoothHEFT.coefficient_integrals).
+        '''
+        with torch.no_grad():
+            return self.bin_integrals(edges).cpu().numpy()
+
+    def spectrum(self, theta, edges=None):
+        '''
+        The cross section (pb) in each bin for each HEFT point theta (array
+        [5] or [N, 5]): a numpy array [N, n_bins], F = C @ A.T. edges: None for
+        the model's own bins, or any bin edges in GeV (as in
+        SmoothHEFT.spectrum, which also returns an uncertainty).
+        '''
         with torch.no_grad():
             th = self._tensor(np.atleast_2d(theta))
-            return (self.monomial_fn(th) @ self.bin_integrals().T).cpu().numpy()
+            return (self.monomial_fn(th) @ self.bin_integrals(edges).T).cpu().numpy()

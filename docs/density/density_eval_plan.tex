@@ -130,7 +130,7 @@ noise, the exact fit uncertainty, and the model-error term $\delta = \varepsilon
   \item \textbf{Model-error term.} We determine the network's own $\varepsilon(m)$ exactly as for
     the smooth model: on the 38,076 quick-test rows, never used in training, solve
     $\langle (t-f)^2/(\snoise^2 + \varepsilon_k^2 S^2)\rangle = 1$ in each bin, with
-    $S = \sum_i |C_i A_{ik}|$ from the network's own $A_{ik}$, then smooth $\ln\varepsilon$ by a
+    $S = \sum_i |C_i A_{ki}|$ from the network's own $A_{ki}$, then smooth $\ln\varepsilon$ by a
     quadratic. As a check we also use the smooth model's $\varepsilon$ unchanged.
 \end{itemize}
 Measures: standard deviation of the pull overall and below and above 555~GeV; the fraction with

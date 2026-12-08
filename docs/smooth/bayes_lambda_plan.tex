@@ -1,0 +1,202 @@
+\input{smooth_preamble}
+\usepackage{bm}
+\usepackage{array}
+\newcommand{\bb}{\bm\beta}
+\newcommand{\bh}{\hat{\bm\beta}}
+\newcommand{\T}{^{\mathsf T}}
+
+\title{\textbf{Is maximising the evidence enough?}\\[4pt]
+\large A check of the empirical-Bayes choice of the smoothness strengths $\lambda_i$\\[4pt]
+\normalsize Plan, for review before any code is written}
+\author{P.~Bhat, N.~De~Filippis, K.\,F.~Johnson, H.\,B.~Prosper, R.~Starnes}
+\date{November 20, 2026 (replaces the earlier plan of the same date)}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent
+The smooth model stays as it is: given the 23 smoothness strengths $\lambda_i$, the posterior of the spline
+coefficients $\bb$ is exactly Gaussian, and the $\lambda_i$ are set by maximising the evidence $p(\bm t\mid\bm\lambda)$.
+This is empirical Bayes, and it has a simple Bayesian reading: the evidence maximum is the posterior mode of
+$\ln\bm\lambda$ under the scale-invariant (Jeffreys) hyperprior $\pi(\lambda_i)\propto1/\lambda_i$. The plan is to check
+that the shortcut, using the mode of $\bm\lambda$ instead of integrating over its posterior, does not change the
+predictions, so that appendix A.3 can say so in one sentence. Nothing in the published model, its file or its
+interface changes. The decisions are in \S\ref{sec:decisions}.
+\end{abstract}
+
+\begin{keyidea}[The sentence we want to be able to write in A.3]
+``Given the $\lambda_i$, the posterior is exactly Gaussian, with mean $\bh$ and covariance $H^{-1}$. The $\lambda_i$
+are set at the posterior mode of $\ln\lambda_i$ under the scale-invariant prior $\pi(\lambda_i)\propto1/\lambda_i$, i.e.\
+by maximising the evidence $p(\bm t\mid\bm\lambda)$ (empirical Bayes); integrating over $\bm\lambda$ instead changes no
+prediction by more than $X$ standard deviations, for any of the hyperpriors tried.''
+\end{keyidea}
+
+\section{The logic, briefly}
+
+\paragraph{Integrate what can be integrated, maximise the rest.} The exact Bayesian answer is
+\begin{equation}
+p(\bb\mid\bm t) = \int p(\bb\mid\bm t,\bm\lambda)\,p(\bm\lambda\mid\bm t)\,d^{23}\lambda .
+\label{eq:exact}
+\end{equation}
+The integral over $\bb$ given $\bm\lambda$ is done exactly (the model is linear); the 23-dimensional integral over
+$\bm\lambda$ is replaced by the value at the mode, $p(\bb\mid\bm t,\hat{\bm\lambda})$.
+
+\paragraph{Why the evidence.} Write $u_i = \ln\lambda_i$. By Bayes' theorem and the change of variables
+$d\lambda_i = \lambda_i\,du_i$,
+\begin{equation}
+p(\bm u\mid\bm t)\;\propto\;p(\bm t\mid\bm\lambda)\prod_i\pi(\lambda_i)\,\lambda_i
+\;=\;p(\bm t\mid\bm\lambda)\qquad\text{for }\pi(\lambda_i)\propto1/\lambda_i .
+\end{equation}
+So the evidence maximum is \emph{exactly} the posterior mode of $\ln\bm\lambda$ when the hyperprior is flat in
+$\ln\lambda_i$, i.e.\ says nothing about the order of magnitude of $\lambda_i$. That is the appropriate prior here: the
+fitted strengths, scaled by the data's curvature, span seven decades ($2\times10^{-7}$ to 2), so no common scale could
+be specified in advance.
+
+\begin{aside}[Why the marginal, not the joint, maximum]
+Maximising $p(\bm t\mid\bb)\,\pi(\bb\mid\bm\lambda)\,\pi(\bm\lambda)$ jointly over $\bb$ and $\bm\lambda$ gives
+$\lambda_i = 38/\bh_i\T Q\bh_i$, counting all 38 curvature directions of function $i$. The evidence gives
+$\lambda_i = \gamma_i/\bh_i\T Q\bh_i$, counting only the $\gamma_i$ directions the data determine (12--33 here). This
+is the distinction between dividing $\sum r^2$ by $N$ and by $N-p$ when estimating a variance (ML versus REML for
+variance components): integrating $\bb$ out first supplies the degrees-of-freedom correction, through the Occam factor
+$\tfrac12\ln\det\Lambda - \tfrac12\ln\det H$ (\file{docs/smooth/gaussian_evidence.pdf}, \S7).
+\end{aside}
+
+\paragraph{What the shortcut omits.} Two things, both measured below:
+\begin{enumerate}
+\item a shift of the mean, $\mathrm E_{\bm\lambda}[\bh(\bm\lambda)] - \bh(\hat{\bm\lambda})$, second order in the width of
+  $p(\bm u\mid\bm t)$;
+\item a variance term: by the law of total variance the exact covariance is
+  \begin{equation}
+  \Sigma = \mathrm E_{\bm\lambda}\big[H(\bm\lambda)^{-1}\big] + \mathrm{Cov}_{\bm\lambda}\big[\bh(\bm\lambda)\big],
+  \label{eq:totalvar}
+  \end{equation}
+  and the shortcut keeps only (approximately) the first term.
+\end{enumerate}
+The width of $p(u_i\mid\bm t)$ is about $\sqrt{2/\gamma_i}$, i.e.\ 0.25--0.4 in $\ln\lambda_i$, so $\lambda_i$ is
+uncertain by 25--50\%. Whether that matters for predictions is the question.
+
+\section{What is computed}
+
+\begin{assume}[Held fixed]
+The model as published: $J = 40$, the threshold factor, the ridge term, the variances $W$ of the final IRLS fit
+(Poisson variance of the prediction plus the model-error term), and $\varepsilon(m)$. Only $\bm\lambda$ varies.
+$\varepsilon(m)$ is re-derived only if the fit uncertainty changes by more than 10\%, since it is set after the fit
+uncertainty is accounted for.
+\end{assume}
+
+\subsection{The posterior of \texorpdfstring{$\ln\bm\lambda$}{ln lambda}}
+
+\begin{watch}[The exact Jeffreys prior gives an improper posterior]
+As $\lambda_i\to\infty$, function $i$ is forced onto its null space (a straight line in the coefficients) and
+$p(\bm t\mid\bm\lambda)$ tends to a constant, not to zero; with a flat prior in $u_i$ the posterior is then not
+normalisable. The constant is astronomically small (such a fit is terrible), so it is irrelevant numerically, but it
+must be dealt with for the statement to be correct.
+\end{watch}
+
+\noindent\textbf{Headline hyperprior:} flat in $\ln\lambda_i$ over a wide finite range, $\kappa_i = \lambda_i/s_i \in
+[10^{-12}, 10^{6}]$, with $s_i$ the data curvature per coefficient of function $i$. The range extends five decades
+beyond the fitted values on each side, so the posterior mode is still exactly the evidence maximum, and the posterior is
+proper.
+
+\begin{itemize}
+\item \textbf{Sampler:} random-walk Metropolis in $\bm u$ (23 dimensions), Gaussian proposal with covariance
+  $(2.4^2/23)\times$ the inverse Hessian of $-\ln p(\bm u\mid\bm t)$ at the mode (Laplace approximation; Hessian from
+  finite differences of the analytic gradient in \file{gaussian\_evidence.pdf}, \S8). Each step costs one Cholesky
+  factorisation of the $920\times920$ matrix $H$.
+\item \textbf{Chains:} 4, started at the mode $\pm3$ Laplace standard deviations; 2{,}000 burn-in and 20{,}000
+  iterations each, to be adjusted after timing.
+\item \textbf{Diagnostics:} split-$\hat R$ and ESS (from \file{dihiggs/hmc.py}) for each $u_i$ and for three monitor
+  predictions (the SM point at 262.5, 600 and 1447.5~GeV); target $\hat R<1.01$, ESS $>1{,}000$.
+\item \textbf{Sanity check:} the sampled mode must coincide with the stored $\hat{\bm\lambda}$.
+\end{itemize}
+
+\subsection{The averaged predictions}
+
+For each retained sample, compute $\bh(\bm\lambda^{(n)})$ and $H(\bm\lambda^{(n)})^{-1}$ and accumulate their running
+averages, giving the mean $\bar\bb$ and the covariance $\Sigma$ of \eqref{eq:totalvar}. Because every prediction is
+linear in $\bb$, the mean and variance of any prediction under \eqref{eq:exact} follow exactly from $(\bar\bb,\Sigma)$:
+this \emph{is} the spectrum averaged over the posterior.
+
+\subsection{The comparison with the published (plug-in) model}
+
+On the 1,000 test spectra and on the coefficient functions:
+
+\begin{center}
+\begin{tabular}{>{\raggedright\arraybackslash}p{0.55\textwidth}>{\raggedright\arraybackslash}p{0.33\textwidth}}
+\toprule
+measure & ``no change'' if \\
+\midrule
+shift of every predicted bin, $|\Delta\text{mean}|$ / total s.d.\ (this is $X$) & 99th percentile $< 0.1$ \\
+fit uncertainty, $\sqrt{\text{averaged}/\text{plug-in}}$ variance & within 10\% \\
+mean $-2\ln\lambda$ per bin (255--555, $>$555 GeV), median per spectrum & change $< 0.01$ \\
+pull s.d.\ and fraction within $\pm2$ & change $< 0.01$ and $< 0.5\%$ \\
+$a_i(m)$ on a 1-GeV grid, $|\Delta a_i|$ / s.d.\ & maximum $< 0.1$ \\
+SM $\sigma$(255--1455 GeV) & change $< 0.1$ fit s.d. \\
+\midrule
+the two terms of \eqref{eq:totalvar}, median ratio over test bins & reported \\
+posterior median and 68\% interval of each $\lambda_i$ & reported \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{Does the choice of hyperprior matter?}
+
+The posterior mode generalises MacKay's update to
+\begin{equation}
+\lambda_i = \frac{\gamma_i + 2\alpha}{\bh_i\T Q\bh_i + 2b_i}
+\end{equation}
+for a Gamma$(\alpha,b_i)$ hyperprior ($\alpha = b_i = 0$ is Jeffreys). So the hyperprior can matter only if
+$\alpha$ is not small compared with $\gamma_i/2\approx6$--16, or if its mean lies far below the value the data prefer.
+A small grid, each run repeating \S2 with 4 chains of 5{,}000 iterations:
+
+\begin{enumerate}
+\item log-uniform (headline), and log-uniform on a range ten times narrower in each direction;
+\item Gamma, $\alpha = 1$ (exponential), prior mean $\kappa \in\{10^{-6}, 1, 10^{3}\}$, common to all functions;
+\item Gamma, $\alpha = 5$, prior mean $10^{-2}\hat\kappa_i$ (a deliberately misplaced, informative stress test);
+\item log-normal, median $10^{2}\hat\kappa_i$, s.d.\ of $\ln\lambda_i$ = 2.
+\end{enumerate}
+\noindent Seven runs. For each, the same table as in \S2.3, against the plug-in model. We expect the $\lambda_i$ to move
+in the stress test and the predictions not to; where that fails, we report by how much and where.
+
+\section{Tests}
+
+\begin{enumerate}
+\item \textbf{One-$\lambda$ toy} (extending \file{code/smooth\_toy.py}): a single spline function, where
+  $p(u\mid\bm t)$ can be normalised on a fine grid; the Metropolis histogram and the averaged mean and variance must
+  agree with the grid within Monte Carlo error.
+\item \textbf{The running averages:} $(\bar\bb,\Sigma)$ against the sample mean and covariance of explicit $\bb$ draws
+  on the toy.
+\end{enumerate}
+
+\section{Code, outputs, and the paper}
+
+\begin{itemize}
+\item \file{dihiggs/smooth.py}: three additions, commented for non-experts, no change to existing behaviour:
+  \code{log\_posterior\_u} (value and gradient), \code{sample\_u} (Metropolis, several chains, traces to CSV) and
+  \code{average\_over\_lambda} (the running averages).
+\item \file{code/heft_smooth_lambda_check.ipynb}: switches \code{HYPERPRIOR}, \code{N\_CHAINS}, \code{N\_BURN},
+  \code{N\_ITERATIONS}, \code{SEED}; writes \file{runs/SMOOTH_J40_lambda_check/<tag>/}; a final section runs the grid
+  and makes the table and two figures (the 23 posteriors of $\ln\lambda_i$ with $\hat\lambda_i$ marked; the shifts in
+  s.d.\ units versus $m_{hh}$).
+\item A short results note, \file{docs/smooth/lambda_check_results.pdf}.
+\item \textbf{Appendix A.3:} the sentence in the box on page 1, with $X$ filled in; at the same time the corrected
+  number of well-determined parameters (about 650 of 920) and the reworded ridge sentence. No other appendix changes.
+\end{itemize}
+
+\noindent Run time: a few tens of milliseconds per step, so roughly an hour for the headline run and the grid on a
+laptop CPU, to be confirmed by timing first.
+
+\section{Decisions for you}\label{sec:decisions}
+
+\begin{description}[leftmargin=1.2cm, style=nextline]
+\item[D1] Headline hyperprior: flat in $\ln\lambda_i$ on $\kappa_i\in[10^{-12},10^6]$, as the proper version of
+  Jeffreys' $1/\lambda$?
+\item[D2] The grid of \S3 (seven runs) and the thresholds of \S2.3.
+\item[D3] The variances $W$ and $\varepsilon(m)$ held fixed, with $\varepsilon$ re-derived only if the fit uncertainty
+  moves by more than 10\%?
+\item[D4] If the check fails (shifts above 0.1 s.d.), the fallback is to publish $(\bar\bb,\Sigma)$ in place of
+  $(\bh,H^{-1})$, which the file format already allows. Agreed?
+\end{description}
+
+\end{document}

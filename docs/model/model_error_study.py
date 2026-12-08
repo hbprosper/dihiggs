@@ -23,9 +23,11 @@ I = model.basis.integrals(EDGES); A = model.coefficient_integrals(I)      # [80,
 
 # ---- 1. epsilon bin by bin on the quick-test rows (as in heft_smooth.ipynb) ----
 Cq, bq, tq, qq = G['quick_test_rows']()
-fq, vq = model.predict(Cq, I[bq]); nq = qq * np.maximum(fq, qq)
-Sq = np.abs(Cq * A[bq]).sum(1)                       # sum_i |C_i A_ik|
-Qq = np.sqrt(((Cq * A[bq])**2).sum(1))               # sqrt(sum_i (C_i A_ik)^2), the quadrature variant
+Fq, Vq = model.predict(Cq, I)                        # [rows, 80]: every quick-test row in every bin
+rq = np.arange(len(bq)); fq, vq = Fq[rq, bq], Vq[rq, bq]   # each row's own bin
+nq = qq * np.maximum(fq, qq)
+Sq = np.abs(Cq * A[bq]).sum(1)                       # sum_i |C_i A_ki|
+Qq = np.sqrt(((Cq * A[bq])**2).sum(1))               # sqrt(sum_i (C_i A_ki)^2), the quadrature variant
 def per_bin(shape2):
     # for each bin, the c >= 0 with < r^2 / (noise + v + c * shape2) > = 1
     c = np.zeros(80)
@@ -78,7 +80,7 @@ print('relative model error eps*S/|f|: median %.4f, 99th pct %.3f; at m<555 medi
 # ---- 5. SM example: cross section in 255-1455 GeV, with each uncertainty ----
 sm = np.array([[1.0, 1.0, 0.0, 0.0, 0.0]])
 C0 = G['heft_monomials'](sm)
-fsm, vsm = model.predict(np.repeat(C0, 80, 0), I)
+fsm, vsm = model.predict(C0, I); fsm, vsm = fsm[0], vsm[0]   # the 80 bins of the SM point
 g = np.kron(C0[0], I.sum(0))                         # gradient of the sum over the 80 bins w.r.t. beta
 fit_sd = np.sqrt(g @ model.H_inverse() @ g)
 d_k = eps * np.abs(C0[0] * A).sum(1)

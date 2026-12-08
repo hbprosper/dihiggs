@@ -1,0 +1,41 @@
+% code_preamble.tex: shared layout for the pretty-printed source listings in docs/code/.
+% Build each listing with:  latexmk -pdf -shell-escape code_<module>.tex
+% (minted calls Pygments through the shell, hence -shell-escape.)
+\documentclass[10pt]{article}
+\usepackage[margin=0.85in, top=0.9in, bottom=0.9in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{mathpazo}                       % house text font (Palatino)
+\renewcommand{\ttdefault}{lmtt}             % Latin Modern typewriter for the code
+\usepackage[dvipsnames]{xcolor}
+\usepackage{fancyhdr, lastpage}
+\usepackage{minted}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true, urlcolor=MidnightBlue, linkcolor=MidnightBlue}
+
+\definecolor{trainable}{HTML}{1B6CA8}       % house colours
+\definecolor{physics}{HTML}{2E933C}
+\definecolor{codebg}{HTML}{FAFAF7}
+
+% the listing: line numbers, a light background, long lines wrapped with a marker
+\setminted{fontsize=\small, linenos, numbersep=8pt, breaklines, breakanywhere=false,
+           breaksymbolleft={\color{gray}\tiny$\hookrightarrow$}, tabsize=4,
+           bgcolor=codebg, style=friendly}
+\renewcommand{\theFancyVerbLine}{\color{gray}\tiny\arabic{FancyVerbLine}}
+
+% header: file name left, page x of y right
+\pagestyle{fancy}
+\fancyhf{}
+\setlength{\headheight}{14pt}
+\renewcommand{\headrulewidth}{0.4pt}
+
+% \codetitle{path}{one-line description}{provenance}
+\newcommand{\codetitle}[3]{%
+  \fancyhead[L]{\small\texttt{#1}}%
+  \fancyhead[R]{\small page \thepage\ of \pageref{LastPage}}%
+  \thispagestyle{fancy}%
+  \begin{center}
+    {\Large\bfseries\texttt{#1}}\\[5pt]
+    {\large #2}\\[5pt]
+    {\small \href{https://github.com/hbprosper/dihiggs}{github.com/hbprosper/dihiggs}\quad\textbar\quad #3}
+  \end{center}
+  \vspace{2pt}\noindent{\color{trainable}\rule{\linewidth}{0.6pt}}\vspace{2pt}}
