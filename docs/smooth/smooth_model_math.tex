@@ -1,0 +1,649 @@
+\input{smooth_preamble}
+\usepackage{bm}
+\newcommand{\bb}{\bm\beta}
+\newcommand{\bh}{\hat{\bm\beta}}
+\newcommand{\tv}{\bm t}
+\newcommand{\hv}{\bm h}
+\newcommand{\bC}{\bm C}
+\newcommand{\T}{^{\mathsf T}}
+
+\title{\textbf{The smooth model of the di-Higgs mass spectrum}\\[4pt]
+\large The mathematics, from the model to the posterior, the evidence and the predictions}
+\author{P.~Bhat, N.~De~Filippis, K.\,F.~Johnson, H.\,B.~Prosper, R.~Starnes}
+\date{December 8, 2026\\[2pt]\small Combines the mathematics of \file{smooth_plan.pdf} (Oct 31) and
+\file{gaussian_evidence.pdf} (Nov 18, updated Dec 8), brought up to date with \file{dihiggs/smooth.py}}
+
+\begin{document}
+\maketitle
+
+\begin{keyidea}[The model in one paragraph]
+The density in $m = m_{hh}$ is $\dfrac{d\sigma}{dm}(m;\theta) = \sum_{i=1}^{23} C_i(\theta)\,a_i(m)$, with 23 known
+monomials $C_i$ of the HEFT coefficients $\theta$ and 23 unknown coefficient functions
+$a_i(m) = \phi(m)\sum_{j=1}^{J}\beta_{ij}B_j(m)$: cubic B-splines $B_j$ times the two-body threshold factor $\phi$.
+POWHEG gives bin integrals, and so does the model, $f_{sk} = \sum_{ij}C_i(\theta_s)\,\beta_{ij}\,I_{kj}$, which is
+\emph{linear} in the $P = 23J = 920$ coefficients $\beta_{ij}$. With a Gaussian likelihood (the Poisson variances
+of the model's own prediction) and a Gaussian prior (each function's coefficients perform a random walk anchored
+at 1500~GeV), the posterior is \emph{exactly} Gaussian, $\bb\mid\tv\sim\mathcal N(\bh, H^{-1})$, and the 23
+smoothness strengths are set by maximising the evidence, which is also exact. Every prediction is linear in
+$\bb$, so its mean and fit uncertainty are exact too.
+\end{keyidea}
+
+\tableofcontents
+
+% ===========================================================================
+\part{The model}
+% ===========================================================================
+
+\section{The density and its 23 terms}
+\label{sec:density}
+
+For a HEFT point $\theta = (\kappa_\lambda, c_t, c_{tt}, c_{ggh}, c_{gghh})$, the gluon-fusion di-Higgs cross section
+differential in $m = m_{hh}$ is a sum of 23 terms (Buchalla et al.\ 2018; LHC Higgs WG, arXiv:2304.01968):
+\begin{equation}
+  \frac{d\sigma}{dm}(m;\theta) = \sum_{i=1}^{23} C_i(\theta)\, a_i(m) .
+  \label{eq:density}
+\end{equation}
+The $C_i(\theta)$ are known monomials in the five coefficients (Eq.~(4.1) of arXiv:2304.01968; for example
+$c_t^4$, $c_{tt}^2$, $c_t^2\kappa_\lambda^2$, \dots), the same as in \texttt{HEFTNet}. The $a_i(m)$ are unknown
+functions of the mass only, with units of a density, pb/GeV. They are what must be learned from the POWHEG
+spectra, and they are the same for every $\theta$: that is what makes 4,989 spectra at different $\theta$ one
+data set.
+
+\paragraph{The data are bin integrals.} POWHEG gives, for each spectrum $s$ (at $\theta_s$), the cross section in
+15-GeV bins $[e_k, e_{k+1}]$,
+\begin{equation}
+  t_{sk} = \int_{e_k}^{e_{k+1}}\frac{d\sigma}{dm}(m;\theta_s)\,dm \;+\; \text{noise},
+  \qquad e_k = 255 + 15(k-1)~\text{GeV},\quad k = 1,\dots,80 .
+\end{equation}
+The model's prediction for a bin is therefore always the \emph{integral} of \cref{eq:density} over the bin, never
+its value at the bin centre.
+
+% ---------------------------------------------------------------------------
+\section{The coefficient functions}
+\label{sec:coefficients}
+
+Each coefficient function is expanded in $J$ cubic B-splines times a threshold factor:
+\begin{equation}
+  a_i(m) = \phi(m)\sum_{j=1}^{J}\beta_{ij}\,B_j(m), \qquad J = 40 .
+  \label{eq:spline}
+\end{equation}
+
+\subsection{B-splines}
+
+\begin{aside}[B-splines in brief]
+A cubic B-spline $B_j(m)$ is a smooth bump: four cubic polynomials joined at five consecutive knots, with value,
+slope and curvature continuous at every join, zero outside those four knot intervals. Four pieces is the fewest
+that can rise from zero and return to zero that smoothly. Consequences used throughout:
+\begin{itemize}
+\item \textbf{Local.} At any $m$ at most four of the $B_j$ are non-zero, so $\beta_{ij}$ moves $a_i$ only near
+  knot $j$.
+\item \textbf{Partition of unity.} $\sum_j B_j(m) = 1$ on the whole range, so $\beta_{ij} = c$ for all $j$ gives
+  $a_i = c\,\phi$.
+\item \textbf{Flexible.} A weighted sum can represent any smooth curve whose wiggles are not finer than the knot
+  spacing (de Boor; Eilers \& Marx).
+\end{itemize}
+\end{aside}
+
+\paragraph{Knots.} The functions change fastest just above threshold and slowly above about 600~GeV, so the knots are
+denser near threshold. The breakpoints (the distinct knots) are spaced uniformly in $u = \sqrt{m - 250~\text{GeV}}$:
+\begin{equation}
+  m_b = 250~\text{GeV} + u_b^2,\qquad u_b = \frac{b}{37}\sqrt{1250~\text{GeV}},\quad b = 0,1,\dots,37,
+\end{equation}
+that is, 38 breakpoints from 250 to 1500~GeV, 36 of them interior, the first few at 250.9, 253.7, 258.2~GeV.
+To get a full set of bumps right up to both ends the knot vector is \emph{clamped}: each end point is repeated
+three more times, giving $3 + 38 + 3 = 44$ knots and, by the rule (number of B-splines) $=$ (number of knots)
+$- 4$, exactly $J = 40$ cubic B-splines. With clamping, only $B_1$ is non-zero at 250~GeV (where it equals 1) and
+only $B_{40}$ at 1500~GeV. The spline range, 250--1500~GeV, is wider than the fit range, 255--1455~GeV.
+
+\paragraph{Threshold factor.} Near $m = 2m_h = 250$~GeV two-body phase space vanishes like the Higgs velocity in the
+$hh$ rest frame, and so does $d\sigma/dm$ (for an $s$-wave):
+\begin{equation}
+  \phi(m) = \sqrt{1 - \frac{4m_h^2}{m^2}}\,,\qquad m_h = 125~\text{GeV},\qquad \phi(250~\text{GeV}) = 0 .
+\end{equation}
+With this factor the splines describe only the smooth remainder $a_i/\phi$, which is \emph{finite} at threshold
+(the matrix element does not vanish there). Without it the model predicts the unused 240--255~GeV bin 49\% high;
+with it, 8\% high.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[xscale=1.3, yscale=1.4, >=Stealth]
+  \draw[->] (0,0) -- (9.2,0) node[right] {$m_{hh}$};
+  \draw[->] (0,0) -- (0,2.2) node[above] {$a_i(m)$};
+  \foreach \x in {0.4,1.2,2.0,2.8,3.6,4.4,5.2,6.0,6.8,7.6,8.4} \draw[gray!50] (\x,0) -- (\x,1.9);
+  \fill[physics!15] (2.8,0) rectangle (3.6,1.9);
+  \node[physics!60!black, font=\footnotesize] at (3.2,2.05) {bin $k$};
+  \draw[trainable, thick, domain=0.2:8.8, samples=120] plot (\x, {0.15 + 1.45*exp(-0.35*(\x-2.2)^2) + 0.35*exp(-0.05*(\x-6)^2)});
+  \foreach \c in {1.0,2.0,3.0,4.0,5.0,6.0,7.0,8.0}
+    \draw[datac!70, domain={\c-1.2}:{\c+1.2}, samples=40] plot (\x, {0.55*exp(-2.2*(\x-\c)^2)});
+  \node[trainable, font=\footnotesize, align=left] at (7.2,1.35) {$a_i(m) = \phi\sum_j \beta_{ij}B_j(m)$};
+  \node[datac!70!black, font=\footnotesize] at (8.6,0.75) {$B_j(m)$};
+  \node[physics!60!black, font=\footnotesize, align=center] at (3.2,-0.45) {POWHEG gives $\int_{\text{bin }k}$};
+\end{tikzpicture}
+\caption{A coefficient function (blue) is a weighted sum of local spline bumps (purple). The data constrain its
+integral over each bin (green), not its value at the centre. (Schematic: the real knots are denser at low $m$.)}
+\label{fig:idea}
+\end{figure}
+
+% ---------------------------------------------------------------------------
+\section{Bin integrals: a model linear in its parameters}
+\label{sec:linear}
+
+Integrating \cref{eq:density,eq:spline} over bin $k$,
+\begin{equation}
+  f_{sk} = \int_{e_k}^{e_{k+1}}\frac{d\sigma}{dm}(m;\theta_s)\,dm
+         = \sum_{i=1}^{23}\sum_{j=1}^{J} C_i(\theta_s)\,\beta_{ij}\,I_{kj},
+  \qquad I_{kj} = \int_{e_k}^{e_{k+1}}\phi(m)\,B_j(m)\,dm .
+  \label{eq:linear}
+\end{equation}
+The $80\times J$ numbers $I_{kj}$ depend only on the knots and the binning, not on $\theta$ or the data, and are
+computed once. Each bin is cut at the breakpoints, where the B-splines change polynomial, and each piece is
+integrated with 16-point Gauss--Legendre quadrature. The piece that starts at threshold, where $\phi$ behaves like
+$\sqrt{m - 250}$, is integrated after the substitution $m = 250~\text{GeV} + v^2$, $dm = 2v\,dv$, which removes the
+square root.
+
+\subsection{Three equivalent ways to write it}
+
+\paragraph{As tables.} With the matrix $B$ of coefficients ($23\times J$, $B_{ij} = \beta_{ij}$), the table $C$ of
+monomials ($S\times23$, one row per spectrum) and the table $I$ of basis integrals ($80\times J$, one row per
+bin), all predictions at once are
+\begin{equation}
+  F = C\,B\,I\T \qquad [S\times80].
+\end{equation}
+\paragraph{Through the coefficient integrals.} The integral of $a_i$ over bin $k$ is
+$A_{ki} = \sum_j\beta_{ij}I_{kj}$, the table $A = IB\T$ ($80\times23$), so that
+\begin{equation}
+  f_{sk} = \sum_{i=1}^{23}C_i(\theta_s)\,A_{ki},\qquad F = C\,A\T .
+\end{equation}
+\paragraph{As a linear model.} Collect the coefficients in one vector $\bb$ of length $P = 23J$, function by
+function: with $i = 1,\dots,23$ and $j = 1,\dots,J$, $\beta_{ij}$ sits at position $(i-1)J + j$, so that
+$\beta_{11},\dots,\beta_{1J}$ occupy positions $1,\dots,J$, then $\beta_{21},\dots,\beta_{2J}$ positions
+$J+1,\dots,2J$, and so on up to $P$. (The code counts from zero, so there the position is \code{i*J + j} with
+\code{i} $= 0,\dots,22$ and \code{j} $= 0,\dots,J-1$.) Then
+\begin{equation}
+  f_{sk} = \bm g_{sk}\T\bb, \qquad \bm g_{sk} = \bC_s\otimes\bm I_k ,
+  \label{eq:gradient}
+\end{equation}
+where $\bm I_k = (I_{k1},\dots,I_{kJ})$ is row $k$ of $I$ and $\otimes$ is the Kronecker product, whose element
+$(i-1)J+j$ is $C_{si}I_{kj}$. The vector $\bm g_{sk}$ is the derivative of $f_{sk}$ with respect to $\bb$. Stacking the
+rows $\bm g_{sk}\T$ gives the \emph{design matrix} $\Phi$, with $\bm f = \Phi\bb$.
+
+\subsection{The free fit as a limit}
+
+If the basis functions are boxes, one per bin ($B_k = 1$ inside bin $k$, 0 outside) and $\phi = 1$, then
+$I_{kj} = 15~\text{GeV}\times\delta_{kj}$ and \cref{eq:linear} becomes the \emph{free fit}: 23 independent numbers per
+bin. It is the best that any model of the form \cref{eq:density} can do on the bin integrals, and serves as the
+benchmark. The smooth model replaces the boxes by smooth bumps and adds a prior that prefers smooth $a_i$.
+
+% ---------------------------------------------------------------------------
+\section{The data and the likelihood}
+\label{sec:likelihood}
+
+\paragraph{Exact Poisson counts.} Every POWHEG spectrum is a histogram of about 40,000 events of equal weight $q_s$
+(pb per event), so $t_{sk} = q_s n_{sk}$ with an integer count $n_{sk}$; $q_s$ is recovered from the data
+(\file{dihiggs/counts.py}). The noise variance of a bin whose expected count is $\mu = f/q$ is therefore exactly
+\begin{equation}
+  \mathrm{Var}(t_{sk}) = q_s^2\,\mu_{sk} = q_s f_{sk}.
+\end{equation}
+
+\paragraph{The likelihood.} With hundreds of events in most bins a Gaussian likelihood is accurate:
+\begin{equation}
+  -\ln p(\tv\mid\bb) = \tfrac12\sum_{s,k}W_{sk}\,(t_{sk} - f_{sk})^2 + \text{const},
+  \qquad W_{sk} = \frac{U_{sk}}{v_{sk}} ,
+  \label{eq:likelihood}
+\end{equation}
+where $U_{sk} = 1$ for the cells used in the fit and 0 otherwise (the held-out ``quick-test'' cells, which set the
+model-error term of \cref{sec:modelerror}).
+
+\paragraph{The variance must be the model's.} Weighting each bin by its \emph{observed} count, $v = q\,t$ (Neyman's
+$\chi^2$), biases the fit low where counts are small: downward fluctuations get larger weights. The variance must
+be that of the prediction, $v_{sk} = q_s\max(f_{sk}, q_s)$ (at least one event), which depends on $\bb$. This is
+handled by \emph{iteratively reweighted least squares}: start from $v = q(t+q)$; fit; recompute
+$v_{sk} = q_s\max(f_{sk},q_s)$ from the fit (or $q_s(t_{sk}+q_s)$ where the model is negative); move half-way, by
+the geometric mean of old and new; refit; stop when 99\% of the variances change by less than $10^{-3}$. At
+convergence the fit is the Poisson maximum-likelihood fit plus the prior (Green 1984; Baker \& Cousins 1984).
+Within one fit the variances are fixed, which is all that Part~II assumes.
+
+% ---------------------------------------------------------------------------
+\section{The prior: a random walk anchored at 1500 GeV}
+\label{sec:prior}
+
+\paragraph{Second differences.} For each function $i$, the coefficients $\beta_{i1},\dots,\beta_{iJ}$ are a random walk
+whose \emph{changes of slope} are independent Gaussians of variance $1/\lambda_i$:
+\begin{equation}
+  \beta_{ij} - 2\beta_{i,j-1} + \beta_{i,j-2} \sim \mathcal N(0, 1/\lambda_i),\qquad j = 3,\dots,J+2,
+  \qquad \beta_{i,J+1} = \beta_{i,J+2} = 0 .
+  \label{eq:walk}
+\end{equation}
+The second difference is the discrete analogue of the curvature $a_i''$, so the prior penalises
+$\int (a_i'')^2\,dm$ (a ``P-spline''; Eilers \& Marx 1996). In matrix form, with $D$ the $J\times J$ matrix whose
+rows are the $J$ second differences of \cref{eq:walk},
+\begin{equation}
+  -\ln\pi(\bb_i\mid\lambda_i) = \tfrac12\lambda_i\,|D\bb_i|^2 + \text{const}
+  = \tfrac12\lambda_i\,\bb_i\T Q\,\bb_i + \text{const},\qquad Q = D\T D,
+  \label{eq:prior_i}
+\end{equation}
+and, for all functions together, $\pi(\bb\mid\bm\lambda)$ is Gaussian with mean zero and the block-diagonal
+precision
+\begin{equation}
+  \Lambda = \mathrm{blockdiag}(\lambda_1Q,\dots,\lambda_{23}Q) .
+\end{equation}
+
+\paragraph{The two anchoring terms.} The first $J-2$ rows of $D$ ($j = 3,\dots,J$) involve only the coefficients
+themselves. They leave the walk's starting level and slope free: sequences $\beta_{ij} = c_0 + c_1j$ have zero second
+differences. The last two rows ($j = J+1, J+2$) continue the walk past the end with zeros,
+\begin{equation}
+  \text{row } J-1:\ \beta_{iJ}, \qquad \text{row } J:\ \beta_{i,J-1} - 2\beta_{iJ},
+\end{equation}
+and say that at 1500~GeV the level and slope of each function are zero within the same $1/\sqrt{\lambda_i}$ that
+limits each change of slope. With them $D$ is square with $|\det D| = 1$, so $\det Q = 1$ and the prior is proper
+(\cref{sec:proper}).
+
+\begin{aside}[Why the walk is anchored at high mass]
+The anchor is an assumption about where the walk ends, so it must sit where the physics fixes the answer. At high
+mass it does: the gluon--gluon luminosity falls steeply with $m_{hh}$, so the cross section falls by orders of
+magnitude above its peak (for the SM, $d\sigma/dm$ at 1455~GeV is $5\times10^{-4}$ of its value at the peak near
+390~GeV), and so do the individual terms (at 1455~GeV, a median $2\times10^{-3}$ of their largest value, at most
+6\%). Even terms whose partonic cross sections grow with $\hat s$, such as those of the gluon contact interactions,
+fall, because the luminosity falls faster. At 1500~GeV each function and its slope are therefore close to zero on
+the function's own scale; the fitted level and slope rows are a median 0.06 and 0.09 prior standard deviations. At
+threshold the opposite holds: $a_i/\phi$ is largest there, and anchoring the walk at zero would contradict the data
+by some 70 prior standard deviations.
+\end{aside}
+
+\paragraph{One strength per function.} The 23 functions differ by orders of magnitude in size and smoothness, so each
+has its own $\lambda_i$. The 23 strengths are chosen by maximising the evidence (\cref{sec:mackay}).
+
+% ===========================================================================
+\part{The posterior and the evidence}
+% ===========================================================================
+
+\section{Setup and notation}
+
+\begin{assume}[What is assumed]
+\begin{enumerate}
+\item The model is linear: the prediction for data cell $r = (s,k)$ is $f_r = \bm g_r\T\bb$, i.e.\ $\bm f = \Phi\bb$,
+  with $\Phi$ the $N\times P$ design matrix of \cref{eq:gradient} ($P = 920$).
+\item The data $\tv$ are Gaussian about the prediction with \emph{known} variances; $W = \mathrm{diag}(W_r)$ as in
+  \cref{eq:likelihood}. Between fits the variances are updated (\cref{sec:likelihood}); within one fit they are
+  fixed.
+\item The prior is Gaussian with mean zero and precision $\Lambda$, a symmetric positive-definite $P\times P$ matrix
+  (\cref{sec:prior}).
+\end{enumerate}
+\end{assume}
+
+\noindent The two densities are
+\begin{align}
+p(\tv\mid\bb) &= (2\pi)^{-N/2}(\det W)^{1/2}\exp\!\big[-\tfrac12(\tv-\Phi\bb)\T W(\tv-\Phi\bb)\big],\label{eq:like}\\
+\pi(\bb\mid\Lambda) &= (2\pi)^{-P/2}(\det\Lambda)^{1/2}\exp\!\big[-\tfrac12\bb\T\Lambda\bb\big].\label{eq:prior}
+\end{align}
+The prefactors are the normalisations: a Gaussian with covariance $\Sigma$ has $(2\pi)^{-d/2}(\det\Sigma)^{-1/2}$,
+and $\det\Sigma^{-1} = 1/\det\Sigma$, so a precision matrix enters as $(\det\Lambda)^{+1/2}$.
+
+\begin{keyidea}[The prior written out]
+$\Lambda$ is block-diagonal, one $J\times J$ block $\lambda_iQ$ per function (\cref{sec:prior}), and the anchored walk
+has $\det Q = 1$. Hence $\det(\lambda_iQ) = \lambda_i^J$, $\det\Lambda = \prod_{i=1}^{23}\lambda_i^J$, and
+\begin{equation}
+  \pi(\bb\mid\Lambda) = (2\pi)^{-P/2}\,\prod_{i=1}^{23}\lambda_i^{J/2}\,
+  \exp\!\Big[-\tfrac12\sum_{i=1}^{23}\lambda_i\,\bb_i\T Q\,\bb_i\Big],
+  \label{eq:prior_factored}
+\end{equation}
+where $\bb_i = (\beta_{i1},\dots,\beta_{iJ})$. Note that $\det\Lambda \ne 1$: only $\det Q = 1$. The factors
+$\lambda_i^{J/2}$ are what penalise a large $\lambda_i$ in the evidence; differentiated, they give the $J/(2\lambda_i)$
+of MacKay's update (\cref{sec:mackay}) and hence the 40 in $\gamma_i$.
+\end{keyidea}
+
+\noindent Three abbreviations, with their names in \file{dihiggs/smooth.py}:
+\begin{equation}
+G \equiv \Phi\T W\Phi \quad(\code{self.G}),\qquad \hv \equiv \Phi\T W\tv \quad(\code{self.h}),\qquad
+H \equiv G + \Lambda \quad(\code{self.H}).
+\end{equation}
+$G$ is the curvature of $\tfrac12\chi^2$, i.e.\ the Fisher information of $\bb$; $H$ adds the prior's curvature.
+In terms of the cells, $G = \sum_{s,k}W_{sk}\,\bm g_{sk}\bm g_{sk}\T$ and $\hv = \sum_{s,k}W_{sk}\,t_{sk}\,\bm g_{sk}$.
+The code builds them one bin at a time: the rows of bin $k$ form the $S\times P$ matrix $\Phi_k$ (row $s$ is
+$\bC_s\otimes\bm I_k$), and $G = \sum_k\Phi_k\T W_k\Phi_k$.
+
+\section{The product, and completing the square}
+
+Write likelihood $\times$ prior as $(\text{prefactors})\times e^{-E(\bb)}$, with
+\begin{equation}
+E(\bb) = \tfrac12(\tv-\Phi\bb)\T W(\tv-\Phi\bb) + \tfrac12\bb\T\Lambda\bb.
+\end{equation}
+\textbf{Expand the first term.} Since $W$ is symmetric, $\tv\T W\Phi\bb$ and $\bb\T\Phi\T W\tv$ are the same number, so
+\begin{equation}
+(\tv-\Phi\bb)\T W(\tv-\Phi\bb) = \tv\T W\tv - 2\bb\T\Phi\T W\tv + \bb\T\Phi\T W\Phi\bb
+ = \tv\T W\tv - 2\bb\T\hv + \bb\T G\bb .
+\end{equation}
+\textbf{Add the prior term} and collect the quadratic pieces:
+\begin{equation}
+E(\bb) = \tfrac12\tv\T W\tv - \bb\T\hv + \tfrac12\bb\T(G+\Lambda)\bb
+       = \tfrac12\tv\T W\tv - \bb\T\hv + \tfrac12\bb\T H\bb .
+\label{eq:Equad}
+\end{equation}
+\textbf{Complete the square.} Define $\bh \equiv H^{-1}\hv$, so that $\hv = H\bh$. Then
+\begin{equation}
+\tfrac12(\bb-\bh)\T H(\bb-\bh) = \tfrac12\bb\T H\bb - \bb\T H\bh + \tfrac12\bh\T H\bh
+ = \tfrac12\bb\T H\bb - \bb\T\hv + \tfrac12\bh\T H\bh ,
+\end{equation}
+where the two cross terms $\tfrac12\bb\T H\bh$ and $\tfrac12\bh\T H\bb$ are equal because $H$ is symmetric. Comparing
+with \cref{eq:Equad}, the first two terms match, so
+\begin{equation}
+\boxed{\;E(\bb) = \tfrac12(\bb-\bh)\T H(\bb-\bh) + E(\bh),\qquad
+E(\bh) = \tfrac12\tv\T W\tv - \tfrac12\bh\T H\bh .\;}
+\label{eq:square}
+\end{equation}
+The scalar case is the familiar one: $\tfrac12 a\beta^2 - b\beta = \tfrac12 a(\beta - b/a)^2 - b^2/2a$.
+
+\paragraph{What $E(\bh)$ is.} It is the value of $E$ at its minimum, the data misfit plus the prior penalty there:
+\begin{equation}
+E(\bh) = \tfrac12\chi^2(\bh) + \tfrac12\bh\T\Lambda\bh,\qquad
+\chi^2(\bh) = (\tv-\Phi\bh)\T W(\tv-\Phi\bh) = \sum_{s,k}W_{sk}\big(t_{sk} - \hat f_{sk}\big)^2 .
+\label{eq:Emin}
+\end{equation}
+(The code computes $\chi^2$ in the last form, from the table $\hat F = C\hat B I\T$.)
+
+\section{An alternative route: minimise \texorpdfstring{$E(\bb)$}{E(beta)}}\label{sec:minimise}
+
+Completing the square is quick but can feel like a trick: one has to guess $\bh$. The same result follows
+mechanically by finding the minimum of $E$ and expanding about it.
+
+\paragraph{Two derivatives.} Write the components explicitly, with $H$ symmetric ($H_{jk} = H_{kj}$):
+\begin{align}
+\frac{\partial}{\partial\beta_m}\big(\bb\T\hv\big) &= \frac{\partial}{\partial\beta_m}\sum_j\beta_j h_j = h_m,\\
+\frac{\partial}{\partial\beta_m}\big(\tfrac12\bb\T H\bb\big) &= \frac{\partial}{\partial\beta_m}\,\tfrac12\sum_{j,k}\beta_jH_{jk}\beta_k
+ = \tfrac12\Big(\sum_k H_{mk}\beta_k + \sum_j\beta_jH_{jm}\Big) = (H\bb)_m .
+\end{align}
+The two sums arise because $\beta_m$ appears as both the left and the right factor; they are equal because $H$ is
+symmetric. In vector form, $\nabla(\bb\T\hv) = \hv$ and $\nabla(\tfrac12\bb\T H\bb) = H\bb$, the matrix versions of
+$d(b\beta)/d\beta = b$ and $d(\tfrac12a\beta^2)/d\beta = a\beta$.
+
+\paragraph{The gradient and the minimum.} From \cref{eq:Equad}, $\nabla E(\bb) = -\hv + H\bb$. Setting it to zero gives
+the \emph{normal equations}
+\begin{equation}
+H\bh = \hv,\qquad\text{i.e.}\qquad (\Phi\T W\Phi + \Lambda)\,\bh = \Phi\T W\tv,
+\qquad\bh = H^{-1}\hv,
+\end{equation}
+the same $\bh$ as before, now derived rather than guessed. (With $\Lambda = 0$ these are the normal equations of
+weighted least squares.)
+
+\paragraph{The second derivative.} Differentiating once more, $\partial^2E/\partial\beta_m\partial\beta_n = H_{mn}$:
+a constant matrix. The Hessian of $E$ is $H$, positive definite, so $\bh$ is the unique minimum, and all third and
+higher derivatives vanish.
+
+\paragraph{Taylor expansion about the minimum.} Expanding about $\bh$,
+\begin{equation}
+E(\bb) = E(\bh) + \nabla E(\bh)\T(\bb-\bh) + \tfrac12(\bb-\bh)\T H(\bb-\bh) + \text{(higher orders)}.
+\end{equation}
+The gradient term vanishes because $\bh$ is the minimum, and the higher orders vanish because $E$ is quadratic. So
+the expansion terminates and is \emph{exact}, which is \cref{eq:square}.
+
+\begin{aside}[Why this route is worth knowing]
+It is the \emph{Laplace approximation}: find the minimum of $E = -\ln(\text{likelihood}\times\text{prior})$, take the
+Hessian there as the posterior precision, and use the Gaussian integral for the evidence. For a nonlinear model,
+such as a neural network, $E$ is not quadratic and the result is only approximate. For a model linear in $\bb$,
+such as the smooth model, the Laplace approximation is exact. It is also how $\bh$ is computed in practice:
+\code{SmoothHEFT.\_solve} solves $H\bh = \hv$ by a Cholesky factorisation $H = LL\T$ and two triangular solves,
+never forming $H^{-1}$.
+\end{aside}
+
+\section{The posterior}
+
+By Bayes' theorem, $p(\bb\mid\tv,\Lambda)\propto p(\tv\mid\bb)\,\pi(\bb\mid\Lambda)\propto e^{-E(\bb)}$. Everything in
+\cref{eq:square} except the first term is independent of $\bb$, so
+\begin{equation}
+p(\bb\mid\tv,\Lambda)\propto\exp\!\big[-\tfrac12(\bb-\bh)\T H(\bb-\bh)\big]
+\quad\Longrightarrow\quad
+\boxed{\;\bb\mid\tv\sim\mathcal N\big(\bh,\;H^{-1}\big).\;}
+\end{equation}
+
+\begin{keyidea}[Three readings of the result]
+\begin{itemize}
+\item \textbf{Precisions add.} Posterior precision = data precision $G$ + prior precision $\Lambda$.
+\item \textbf{The mean is a precision-weighted compromise.} $\bh = (G+\Lambda)^{-1}G\,\bm b_{\rm LS}$, where
+  $\bm b_{\rm LS} = G^{-1}\hv$ is the weighted least-squares solution (when $G$ is invertible). With $\Lambda\to0$ we
+  recover least squares; a strong prior pulls $\bh$ towards the prior mean, here smooth functions ending at zero.
+\item \textbf{Exactness.} No approximation was made: the posterior is Gaussian because $E$ is exactly quadratic,
+  which in turn is because the model is linear in $\bb$.
+\end{itemize}
+\end{keyidea}
+
+\section{The Gaussian integral}
+
+We need $\int\exp[-\tfrac12(\bb-\bh)\T H(\bb-\bh)]\,d^P\beta$. Shift $\bm u = \bb-\bh$ (Jacobian 1). Diagonalise the
+symmetric matrix $H = U D U\T$, with $U$ orthogonal and $D = \mathrm{diag}(d_1,\dots,d_P)$, all $d_j > 0$. Rotate,
+$\bm y = U\T\bm u$; the Jacobian is $|\det U| = 1$, and $\bm u\T H\bm u = \sum_j d_j y_j^2$. The integral factorises:
+\begin{equation}
+\int e^{-\frac12\bm u\T H\bm u}\,d^P u = \prod_{j=1}^{P}\int_{-\infty}^{\infty}e^{-\frac12 d_j y_j^2}\,dy_j
+ = \prod_{j=1}^{P}\sqrt{\frac{2\pi}{d_j}} = \frac{(2\pi)^{P/2}}{(\det H)^{1/2}},
+\label{eq:gauss}
+\end{equation}
+using $\int e^{-a y^2/2}dy = \sqrt{2\pi/a}$ and $\prod_j d_j = \det H$. Every eigenvalue must be strictly positive: a
+zero eigenvalue makes one factor infinite.
+
+\section{The evidence}
+
+The evidence (marginal likelihood) for the prior $\Lambda$ is likelihood $\times$ prior integrated over $\bb$. Using
+\cref{eq:like,eq:prior,eq:square,eq:gauss},
+\begin{align}
+p(\tv\mid\Lambda) &= \int p(\tv\mid\bb)\,\pi(\bb\mid\Lambda)\,d^P\beta \nonumber\\
+&= (2\pi)^{-N/2}(\det W)^{1/2}\,(2\pi)^{-P/2}(\det\Lambda)^{1/2}\;e^{-E(\bh)}\int e^{-\frac12(\bb-\bh)\T H(\bb-\bh)}d^P\beta\nonumber\\
+&= (2\pi)^{-N/2}(\det W)^{1/2}\;\frac{(\det\Lambda)^{1/2}}{(\det H)^{1/2}}\;e^{-E(\bh)} .
+\end{align}
+The factors $(2\pi)^{\mp P/2}$ cancel. Taking the logarithm and using \cref{eq:Emin},
+\begin{equation}
+\boxed{\;\ln p(\tv\mid\Lambda) = -\tfrac12\chi^2(\bh) - \tfrac12\bh\T\Lambda\bh + \tfrac12\ln\det\Lambda
+ - \tfrac12\ln\det H \;\underbrace{+\;\tfrac12\ln\det W - \tfrac N2\ln 2\pi}_{\text{independent of }\Lambda}\;}
+\label{eq:evidence}
+\end{equation}
+This is \code{SmoothHEFT.log\_evidence()}, which omits the last two terms.
+
+\begin{aside}[Fit versus Occam factor]
+The first two terms reward fitting the data, and are largest for a weak prior. The last two,
+\[
+\tfrac12\ln\det\Lambda - \tfrac12\ln\det H = -\tfrac12\ln\det\!\big(I + \Lambda^{-1}G\big),
+\]
+are the logarithm of the ratio of posterior to prior volume (the ``Occam factor''): $(\det H)^{-1/2}$ measures how
+small the posterior region is, $(\det\Lambda)^{-1/2}$ how large the prior region is. A weak prior spreads its
+probability over a large volume, most of which the data rule out, and is penalised for it. The maximum of the
+evidence balances the two. (The identity follows from $H = \Lambda(I + \Lambda^{-1}G)$ and
+$\det(AB) = \det A\det B$.)
+\end{aside}
+
+\section{Why the prior must be proper}
+\label{sec:proper}
+
+The evidence \cref{eq:evidence} contains $\tfrac12\ln\det\Lambda = \tfrac12\sum_i\ln\det(\lambda_iQ)$.
+
+\begin{watch}[With only the $J-2$ second differences]
+If $D$ had only its first $J-2$ rows, $Q$ would have rank $J-2 = 38$: its null space is spanned by
+$\beta_{ij} = 1$ and $\beta_{ij} = j$, whose second differences vanish. Then $\det\Lambda_i = 0$, the prior
+\cref{eq:prior} cannot be normalised (along the two null directions it is flat over an infinite range), and
+$\tfrac12\ln\det\Lambda = -\infty$. The evidence is undefined.
+\end{watch}
+
+\paragraph{With the anchored walk} (\cref{sec:prior}) $D$ is square with $|\det D| = 1$, so $\det Q = 1$ and
+\begin{equation}
+\ln\det\Lambda_i = \ln\det(\lambda_iQ) = J\ln\lambda_i = 40\ln\lambda_i .
+\end{equation}
+The prior is proper with nothing else added, and the evidence is a well-defined number.
+
+\begin{aside}[What it replaced, and the limit it corresponds to]
+Before December 8 the code used $\Lambda_i = \lambda_iQ_{38} + r_iI$ with a tiny ridge $r_i$ ($10^{-10}$ of the
+data's curvature). Then $\ln\det\Lambda_i \approx 38\ln\lambda_i + \text{const} + 2\ln r_i$: the ridge made the
+evidence finite, and $2\ln r_i$ is a constant that does not move its maximum. As $r_i\to0$ the posterior has a
+finite limit (the data fix the level and slope), while the evidence diverges by $2\ln r_i$, the same for every
+$\lambda_i$; keeping only the product of the non-zero eigenvalues of $Q$ (a ``pseudo-determinant'', as in REML
+smoothing) is that limit. The ridge left the absolute $\ln Z$ dependent on an arbitrary number; the anchored walk
+does not. On the test spectra the two priors give the same accuracy and calibration.
+\end{aside}
+
+\section{Maximising the evidence: MacKay's update}
+\label{sec:mackay}
+
+\paragraph{Two matrix identities.} For a symmetric positive-definite $A(\lambda)$,
+\begin{equation}
+\frac{\partial}{\partial\lambda}\ln\det A = \mathrm{tr}\!\Big(A^{-1}\frac{\partial A}{\partial\lambda}\Big)
+\label{eq:dlogdet}
+\end{equation}
+(in the eigenbasis, $\ln\det A = \sum_k\ln a_k$ and each $\partial\ln a_k = \partial a_k/a_k$). And
+$\partial\Lambda/\partial\lambda_i = Q$ placed in block $i$, zero elsewhere; likewise $\partial H/\partial\lambda_i$,
+since $G$ does not depend on $\lambda_i$.
+
+\paragraph{The fit terms: no need to differentiate $\bh$.} $\bh$ depends on $\lambda_i$, but it is the minimum of
+$E(\bb;\lambda_i)$, where $\partial E/\partial\bb = 0$. By the chain rule,
+\begin{equation}
+\frac{d}{d\lambda_i}E\big(\bh(\lambda_i);\lambda_i\big) = \underbrace{\frac{\partial E}{\partial\bb}\Big|_{\bh}}_{=\,0}
+\cdot\frac{d\bh}{d\lambda_i} + \frac{\partial E}{\partial\lambda_i}\Big|_{\bh}
+= \tfrac12\bh_i\T Q\,\bh_i ,
+\end{equation}
+because $\lambda_i$ appears explicitly in $E$ only through $\tfrac12\lambda_i\bb_i\T Q\bb_i$ (the ``envelope
+theorem'').
+
+\paragraph{The determinant terms.} By \cref{eq:dlogdet},
+\begin{equation}
+\frac{\partial}{\partial\lambda_i}\tfrac12\ln\det\Lambda = \tfrac12\mathrm{tr}(\Lambda_i^{-1}Q)
+ = \tfrac12\mathrm{tr}\big(\lambda_i^{-1}I\big) = \frac{J}{2\lambda_i},\qquad
+\frac{\partial}{\partial\lambda_i}\tfrac12\ln\det H = \tfrac12\mathrm{tr}\big[(H^{-1})_{ii}\,Q\big],
+\end{equation}
+where $(H^{-1})_{ii}$ is block $i$ of the posterior covariance.
+
+\paragraph{The stationarity condition.} Setting $\partial\ln p/\partial\lambda_i = 0$ and multiplying by $2\lambda_i$:
+\begin{equation}
+\lambda_i\,\bh_i\T Q\,\bh_i = \underbrace{J - \lambda_i\,\mathrm{tr}\big[(H^{-1})_{ii}Q\big]}_{\equiv\;\gamma_i}
+\qquad\Longrightarrow\qquad
+\boxed{\;\lambda_i = \frac{\gamma_i}{\bh_i\T Q\,\bh_i}\;}
+\end{equation}
+This is not a closed-form solution, since $\gamma_i$ and $\bh$ depend on $\lambda_i$; \code{fit} iterates it to the
+fixed point, moving part of the way in $\ln\lambda_i$ at each step (the plain update can overshoot). Within the
+iteratively reweighted fit, the $\lambda_i$ are chosen in the first pass, held fixed while the variances settle,
+and chosen again at the end.
+
+\begin{aside}[What $\gamma_i$ counts]
+Take the simplest case, $\Lambda = \lambda I$, and let $g_k$ be the eigenvalues of $G$. Then
+$\gamma = P - \lambda\,\mathrm{tr}H^{-1} = \sum_k g_k/(g_k+\lambda)$. Each direction contributes $\approx1$ if the data
+determine it ($g_k\gg\lambda$) and $\approx0$ if the prior does ($g_k\ll\lambda$). So $\gamma$ is the
+\emph{effective number of parameters determined by the data}, and the condition $\lambda\,\bh\T\bh = \gamma$ says
+that the prior variance $1/\lambda$ equals the mean square of the $\gamma$ well-determined components: the prior's
+width is set by the size of what the data actually measured. In the smooth model every direction is penalised, so
+$\gamma_i$ counts all 40 directions of function $i$; the fitted model has $\sum_i\gamma_i = 640.5$ of 920.
+\end{aside}
+
+\begin{aside}[Why the evidence, and what kind of Bayes this is]
+The exact Bayesian answer would integrate over $\bm\lambda$ as well,
+$p(\bb\mid\tv) = \int p(\bb\mid\tv,\bm\lambda)\,p(\bm\lambda\mid\tv)\,d^{23}\lambda$. The smooth model integrates
+exactly what can be integrated exactly ($\bb$) and maximises the rest ($\bm\lambda$): \emph{empirical Bayes}. With
+$u_i = \ln\lambda_i$ and the scale-invariant prior $\pi(\lambda_i)\propto1/\lambda_i$, $p(\bm u\mid\tv)\propto
+p(\tv\mid\bm\lambda)$, so the evidence maximum is exactly the posterior mode of $\ln\bm\lambda$. Maximising the
+\emph{joint} density over $\bb$ and $\lambda_i$ instead would give $\lambda_i = J/\bh_i\T Q\bh_i$, counting all $J$
+directions whether or not the data determine them; the evidence counts only $\gamma_i$. This is the distinction
+between dividing $\sum r^2$ by $N$ and by $N - p$ (ML versus REML for variance components): integrating $\bb$ out
+first supplies the degrees-of-freedom correction, through the Occam factor.
+\end{aside}
+
+% ===========================================================================
+\part{Predictions and their uncertainties}
+% ===========================================================================
+
+\section{Predictions}
+\label{sec:predictions}
+
+Every quantity of interest is linear in $\bb$, $y = \bm g\T\bb$, so its posterior is Gaussian with
+\begin{equation}
+  \text{mean } \bm g\T\bh,\qquad \text{fit variance } \bm g\T H^{-1}\bm g .
+\end{equation}
+\begin{center}
+\begin{tabular}{@{}lll@{}}
+\toprule
+quantity & $\bm g$ & code \\
+\midrule
+cross section in bin $[m_1, m_2]$ & $\bC(\theta)\otimes\int_{m_1}^{m_2}\phi\bm B\,dm$ & \code{predict}, \code{spectrum} \\
+density $d\sigma/dm$ at $m$ & $\bC(\theta)\otimes\phi(m)\bm B(m)$ & \code{density}, \code{dsigma\_dm} \\
+coefficient function $a_i(m)$ & $\bm e_i\otimes\phi(m)\bm B(m)$ & \code{coefficients} \\
+coefficient integral $A_{ki}$ & $\bm e_i\otimes\bm I_k$ & \code{coefficient\_integrals} \\
+\bottomrule
+\end{tabular}
+\end{center}
+($\bm e_i$ is the $i$-th unit vector of length 23.) Correlations between any two predictions follow the same way,
+$\mathrm{Cov}(y, y') = \bm g\T H^{-1}\bm g'$, which is what a sum over many bins needs.
+
+\paragraph{The per-bin covariance.} For a table of predictions the variances are computed through the $23\times23$
+covariance of each bin's coefficient integrals. With $\mathrm{Cov}(\beta_{ij},\beta_{lm}) = (H^{-1})_{(i-1)J+j,\,(l-1)J+m}$,
+\begin{equation}
+  M_k[i,l] \equiv \mathrm{Cov}(A_{ki}, A_{kl}) = \sum_{j,m}I_{kj}\,I_{km}\,\mathrm{Cov}(\beta_{ij},\beta_{lm}),
+  \qquad
+  \mathrm{Var}(f_{sk}) = \bC_s\T M_k\,\bC_s ,
+\end{equation}
+because $f_{sk} = \sum_iC_{si}A_{ki}$. In words: the fit uncertainty of bin $k$ is the covariance of that bin's 23
+coefficient integrals, seen through the monomials of the spectrum. The same formula with $\bm I_k$ replaced by
+$\phi(m)\bm B(m)$ gives the variance of the density, and the diagonal of $M$ the bands of the $a_i(m)$.
+
+\section{The model-error term}
+\label{sec:modelerror}
+
+The fit uncertainty is small (a median 2.9\% of the Poisson noise of a POWHEG bin), but POWHEG departs from the
+23-term form \cref{eq:density} by more than that, and most where the 23 terms cancel. This is described by a
+systematic, the model-error term, proportional to the size of the individual terms:
+\begin{equation}
+  s_{\text{model},sk} = \varepsilon(m_k)\sum_{i=1}^{23}\big|C_i(\theta_s)\,A_{ki}\big| ,
+\end{equation}
+the largest spread that relative errors of size $\varepsilon$ in the individual terms can produce, whatever their
+correlation.
+
+\paragraph{Determination.} In each bin, $\varepsilon_k$ is fixed on the quick-test cells ($U_{sk} = 0$, never used in
+the fit) by requiring the pulls
+\begin{equation}
+  z_{sk} = \frac{t_{sk} - \hat f_{sk}}{\sqrt{q_s\max(\hat f_{sk}, q_s) + \bm g_{sk}\T H^{-1}\bm g_{sk}
+  + \varepsilon_k^2\big(\sum_i|C_{si}A_{ki}|\big)^2}}
+\end{equation}
+to satisfy $\langle z^2\rangle = 1$. Then $\ln\varepsilon$ is smoothed by a quadratic in $u = (m - 855~\text{GeV})/600~\text{GeV}$,
+weighted by the number of cells per bin, so that the term has three parameters in all. It rises from 0.08\% at
+threshold to 0.28\% at 600~GeV and 3.7\% at 1.45~TeV.
+
+\paragraph{The total predictive uncertainty} of a POWHEG bin is then
+\begin{equation}
+  \sigma^2_{sk} = \underbrace{q_s\max(\hat f_{sk}, q_s)}_{\text{Poisson noise}}
+  + \underbrace{\bm g_{sk}\T H^{-1}\bm g_{sk}}_{\text{fit}}
+  + \underbrace{s^2_{\text{model},sk}}_{\text{model error}} ;
+\end{equation}
+\code{spectrum} returns the last two (the noise belongs to a particular POWHEG sample). The model-error term is
+treated as independent between bins; for a sum over many bins it lies between the independent and the fully
+correlated limits.
+
+% ===========================================================================
+\appendix
+\section{Symbols and their names in the code}
+
+\begin{center}
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+symbol & meaning & in \file{dihiggs/smooth.py} \\
+\midrule
+$C_i(\theta)$, $C$ $[S\times23]$ & the 23 monomials & \code{heft\_monomials(theta)}, argument \code{C} \\
+$B_j(m)$, $\phi(m)$ & B-splines, threshold factor & \code{SplineBasis.values}, \code{.phi} \\
+$I_{kj}$, $I$ $[80\times J]$ & basis integrals over bin $k$ & \code{SplineBasis.integrals(edges)} \\
+$\beta_{ij}$, $\bb$, $B$ $[23\times J]$ & spline coefficients & \code{beta}; $\beta_{ij}$ is \code{beta[(i-1)*J + (j-1)]} \\
+$A_{ki}$, $A$ $[80\times23]$ & coefficient integrals & \code{coefficient\_integrals(I)} \\
+$t_{sk}$, $q_s$, $U_{sk}$ & data, event weight, cells in the fit & \code{T}, \code{q}, \code{use} \\
+$W$, $G$, $\hv$ & weights, $\Phi\T W\Phi$, $\Phi\T W\tv$ & \code{W}, \code{G}, \code{h} \\
+$D$, $Q = D\T D$ & second differences (anchored), penalty & \code{\_\_init\_\_}, \code{Q} \\
+$\lambda_i$, $\Lambda$ & smoothness strengths, prior precision & \code{lam}, \code{\_prior(lam)} \\
+$H$, $L$, $H^{-1}$ & posterior precision, Cholesky factor, covariance & \code{H}, \code{L}, \code{H\_inverse()} \\
+$\gamma_i$ & directions determined by the data & \code{gamma()} \\
+$\ln p(\tv\mid\Lambda)$ & evidence & \code{log\_evidence()} \\
+$M_k$ & covariance of the $A_{k\cdot}$ & \code{\_covariances(I)} \\
+$\varepsilon(m)$ & model-error coefficient & \code{epsilon(m)} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{Numerical checks}
+
+A short script compared the closed-form evidence \cref{eq:evidence} with direct numerical integration of likelihood
+$\times$ prior for $N = 30$, $P = 2$, a non-diagonal $\Lambda$ and unequal variances: $\ln p = -44.27500455681606$
+(closed form) and $-44.275004556816064$ (integration). For a 12-function spline fit, MacKay's iteration converged to
+$\lambda = 31.51$, while a grid search of \cref{eq:evidence} found its maximum at $\lambda = 31.48$, the same point
+to the grid's resolution. \file{code/smooth_toy.py} (three monomials, known smooth $a_i$, Poisson noise) reproduces
+the exact linear-algebra answer to $10^{-14}$ and recovers the true functions with pulls of mean $+0.06$ and
+standard deviation 0.96.
+
+\end{document}

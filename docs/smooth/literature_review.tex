@@ -2,18 +2,21 @@
 \usepackage{array,tabularx}
 \newcommand{\bbeta}{\boldsymbol{\beta}}
 \newcommand{\bC}{\boldsymbol{C}}
+% the key of a cited work in docs/paper/dihiggs.bib, in parentheses after the citation
+\newcommand{\bibkey}[1]{\texorpdfstring{\ ({\small\def\UrlBreaks{\do\:\do\,}\nolinkurl{#1}})}{}}
 
 \title{\textbf{Has the smooth $23\times80$ model been done before?}\\[4pt]
 \large A review of prior work on the parametrisation of $d\sigma/dm_{hh}$ in HEFT,\\
 EFT morphing, machine-learned surrogates, and smooth coefficient functions}
 \author{P.~Bhat, N.~De~Filippis, K.\,F.~Johnson, H.\,B.~Prosper, R.~Starnes}
-\date{October 31, 2026}
+\date{October 31, 2026; keys of \file{docs/paper/dihiggs.bib} added December 9, 2026}
 
 \begin{document}
 \maketitle
 
 \begin{abstract}
 \noindent
+\emph{After each citation, the key of the work in \file{docs/paper/dihiggs.bib} is given in parentheses, in typewriter type.}\par\smallskip\noindent
 Our primary model writes $d\sigma/dm_{hh} = \sum_{i=1}^{23} C_i(\theta)\,a_i(m_{hh})$, with
 each coefficient function $a_i$ a penalised cubic spline times a threshold factor, fitted to
 the \emph{bin integrals} of 3,989 POWHEG spectra with the exact Poisson variances. The
@@ -92,7 +95,7 @@ histograms; composite link models; and varying-coefficient models.
 \begin{watch}[Limits of the search]
 A web search is not exhaustive. Experiment-internal notes are not public, and a smooth fit
 could be buried in a thesis or in the ancillary files of a paper. Before submission we should
-(i) run an INSPIRE ``cited by'' search on refs.~\cite{Buchalla2018,Heinrich2020,Alasfar2023},
+(i) run an INSPIRE ``cited by'' search on refs.~\cite{Buchalla2018,Heinrich2020,Alasfar2023}\bibkey{Buchalla:2018rrb, Heinrich:2020abc, Alasfar:2023xpc},
 (ii) read the HH reweighting talks at the LHC Higgs WG (e.g.\ the 2025 WG4 meeting on
 ``HH signal reweighting for EFT interpretations''), and (iii) ask the HH subgroup conveners
 directly whether anyone has tried a continuous $m_{hh}$ parametrisation.
@@ -102,7 +105,7 @@ directly whether anyone has tried a continuous $m_{hh}$ parametrisation.
 \section{Di-Higgs in HEFT: the 23-term form and its coefficients}
 \label{sec:hh}
 
-\subsection{Buchalla, Capozi, Celis, Heinrich, Scyboz (2018) \cite{Buchalla2018}}
+\subsection{Buchalla, Capozi, Celis, Heinrich, Scyboz (2018) \cite{Buchalla2018}\bibkey{Buchalla:2018rrb}}
 \label{sec:buchalla}
 
 \paragraph{What they did.} First NLO QCD calculation of $gg\to hh$ in the non-linear EFT
@@ -144,13 +147,13 @@ published as ancillary CSV files.
   \item \textbf{(Q1)} partly; \textbf{(Q2)--(Q4)} no.
 \end{itemize}
 
-\subsection{Capozi and Heinrich (2020) \cite{Capozi2020}}
+\subsection{Capozi and Heinrich (2020) \cite{Capozi2020}\bibkey{capozi}}
 
 \paragraph{What they did.} A shape analysis of the $m_{hh}$ distribution in HEFT: scans of
 the coupling space, clustering of shapes, and an autoencoder trained on $10^5$
 distributions.
 
-\paragraph{How the coefficients were obtained.} Taken from ref.~\cite{Buchalla2018}:
+\paragraph{How the coefficients were obtained.} Taken from ref.~\cite{Buchalla2018}\bibkey{Buchalla:2018rrb}:
 ``evaluated in bins of width 20~GeV from 250~GeV to 1050~GeV, i.e.\ for 40 bins'', provided as
 CSV tables in fb/GeV for 13, 14 and 27~TeV. They report: ``The median of the statistical
 uncertainties of the differential coefficients'' is at most 3\%, but above $\sim$650~GeV
@@ -162,7 +165,7 @@ in the tail. Our smooth $a_i$ share information across bins, and our posterior s
 $\tilde A_i$ at 13~TeV would make the point well (\cref{sec:actions}).
 \textbf{(Q2)--(Q4)} no.
 
-\subsection{Heinrich, Jones, Kerner, Scyboz (2020) \cite{Heinrich2020}}
+\subsection{Heinrich, Jones, Kerner, Scyboz (2020) \cite{Heinrich2020}\bibkey{Heinrich:2020abc}}
 
 \paragraph{What they did.} Implemented the NLO HEFT calculation in the POWHEG-BOX:
 \code{ggHH} with anomalous couplings. This is the generator of our 3,989 spectra.
@@ -193,7 +196,7 @@ $m_{hh}$ region is sparsely populated.
     polynomial.
 \end{itemize}
 
-\subsection{LHC Higgs WG note: Alasfar et al.\ (2023) \cite{Alasfar2023}}
+\subsection{LHC Higgs WG note: Alasfar et al.\ (2023) \cite{Alasfar2023}\bibkey{Alasfar:2023xpc}}
 \label{sec:alasfar}
 
 \paragraph{What they did.} The community reference for EFT descriptions of HH production,
@@ -203,7 +206,7 @@ recipe for the experiments.
 \paragraph{How the coefficients were obtained.} With POWHEG-BOX-V2 \code{ggHH} at NLO,
 13~TeV, PDF4LHC15, $\mu_R=\mu_F=c\,m_{hh}/2$ with $c\in\{\tfrac12,1,2\}$. The inclusive
 \textbf{A} and differential $d\textbf{A}$ coefficients are obtained ``using a weighted least
-square fit'' to 63 simulations (62 HEFT points and the SM), following ref.~\cite{Buchalla2018}.
+square fit'' to 63 simulations (62 HEFT points and the SM), following ref.~\cite{Buchalla2018}\bibkey{Buchalla:2018rrb}.
 The note defines
 \begin{equation}
 \frac{d\sigma}{dm_{hh}} = \mathrm{Poly}(\boldsymbol{c}, d\textbf{A}\,|\,m_{hh})
@@ -242,7 +245,7 @@ three coefficient sets for the scale variations.
   \item \textbf{(Q2)--(Q4)} no.
 \end{itemize}
 
-\subsection{Cadamuro, Ingebretsen Carlson, Sj\"olin (2025) \cite{Cadamuro2025}}
+\subsection{Cadamuro, Ingebretsen Carlson, Sj\"olin (2025) \cite{Cadamuro2025}\bibkey{Cadamuro:2025car}}
 
 \paragraph{What they did.} Extended the WG reweighting to several kinematic variables at 13
 and 13.6~TeV, in HEFT and SMEFT, combining several reference samples with a convex
@@ -266,21 +269,21 @@ large relative errors. Our discrepancy $\varepsilon(m)\sum_i|C_ia_i|$ is a quant
 model of exactly that, and their Sudakov remark offers a mechanism. We should cite it when
 introducing the discrepancy.
 
-\subsection{Carvalho et al.\ (2016, 2017) \cite{Carvalho2016,Carvalho2016b,Carvalho2017}}
+\subsection{Carvalho et al.\ (2016, 2017) \cite{Carvalho2016,Carvalho2016b,Carvalho2017}\bibkey{Carvalho:2015ttv, Carvalho:2016rys, Carvalho:2017vnu}}
 
 \paragraph{What they did.} At LO (15 terms): cluster analysis of $m_{hh}$ and
-$|\cos\theta^*|$ shapes to choose the 12 benchmark points \cite{Carvalho2016}; an analytical
-parametrisation of the total cross section \cite{Carvalho2016b}; and a per-bin
-parametrisation for reinterpreting searches \cite{Carvalho2017}.
+$|\cos\theta^*|$ shapes to choose the 12 benchmark points \cite{Carvalho2016}\bibkey{Carvalho:2015ttv}; an analytical
+parametrisation of the total cross section \cite{Carvalho2016b}\bibkey{Carvalho:2016rys}; and a per-bin
+parametrisation for reinterpreting searches \cite{Carvalho2017}\bibkey{Carvalho:2017vnu}.
 
 \paragraph{How the coefficients were obtained.}
 \begin{itemize}
-  \item Total cross section \cite{Carvalho2016b}: ``The components of \textbf{A} are
+  \item Total cross section \cite{Carvalho2016b}\bibkey{Carvalho:2016rys}: ``The components of \textbf{A} are
     extracted by maximizing the likelihood simultaneously for all the coefficients'', with
     MINUIT, from 169--266 MadGraph points per energy (10,000 events per point, different
     seeds). The per-point error is set \emph{a posteriori} to 0.03\%, chosen so that the
     residuals have RMS $\approx 1$.
-  \item Differential \cite{Carvalho2017}: 59 bins in $m_{hh}$ (10~GeV up to 700~GeV, coarser
+  \item Differential \cite{Carvalho2017}\bibkey{Carvalho:2017vnu}: 59 bins in $m_{hh}$ (10~GeV up to 700~GeV, coarser
     above) by 4 in $|\cos\theta^*|$, one coefficient set per bin, from a simultaneous fit with
     MC statistical errors only (50,000 events per point, 13 million for the SM). They
     note that with only 15 samples per bin the result ``would have a limited reliability'',
@@ -298,17 +301,17 @@ form of what our discrepancy term does properly. \textbf{(Q2), (Q3)} no.
 \toprule
 Work & Order & $m_{hh}$ dependence & How coefficients are obtained \\
 \midrule
-Carvalho 2017 \cite{Carvalho2017} & LO, 15 & 59 $m_{hh}$ $\times$ 4 $\cos\theta^*$ bins
+Carvalho 2017 \cite{Carvalho2017}\bibkey{Carvalho:2017vnu} & LO, 15 & 59 $m_{hh}$ $\times$ 4 $\cos\theta^*$ bins
   & simultaneous fit per bin; 50k events/point \\
-Buchalla 2018 \cite{Buchalla2018} & NLO, 23 & 40 bins of 20~GeV
+Buchalla 2018 \cite{Buchalla2018}\bibkey{Buchalla:2018rrb} & NLO, 23 & 40 bins of 20~GeV
   & square $23\times23$ solve per bin from 23 runs \\
-Capozi 2020 \cite{Capozi2020} & NLO, 23 & as above & from \cite{Buchalla2018}; 20--30\%
+Capozi 2020 \cite{Capozi2020}\bibkey{capozi} & NLO, 23 & as above & from \cite{Buchalla2018}\bibkey{Buchalla:2018rrb}; 20--30\%
   errors above 650~GeV \\
-Heinrich 2020 \cite{Heinrich2020} & NLO & per phase-space point
+Heinrich 2020 \cite{Heinrich2020}\bibkey{Heinrich:2020abc} & NLO & per phase-space point
   & 23 amplitude grids in $(\hat s,\hat t)$, combined linearly \\
-Alasfar 2023 \cite{Alasfar2023} & NLO, 23 & 20~GeV to 1050, then 2 wide bins
+Alasfar 2023 \cite{Alasfar2023}\bibkey{Alasfar:2023xpc} & NLO, 23 & 20~GeV to 1050, then 2 wide bins
   & weighted least squares, 63 runs; covariances \\
-Cadamuro 2025 \cite{Cadamuro2025} & NLO, 23 & per bin, several variables
+Cadamuro 2025 \cite{Cadamuro2025}\bibkey{Cadamuro:2025car} & NLO, 23 & per bin, several variables
   & fit to 63 (HEFT) / 70 (SMEFT) runs \\
 \midrule
 \textbf{This work} & NLO, 23 & \textbf{smooth} $a_i(m)$, 250--1455~GeV
@@ -324,7 +327,7 @@ Before this work the $m_{hh}$ dependence is always piecewise constant.}
 \section{Morphing and reweighting in the experiments}
 \label{sec:morph}
 
-\subsection{ATLAS morphing \cite{ATLmorph} and \code{RooLagrangianMorphFunc} \cite{RooMorph}}
+\subsection{ATLAS morphing \cite{ATLmorph}\bibkey{ATLAS:2015rmd} and \code{RooLagrangianMorphFunc} \cite{RooMorph}\bibkey{ROOT:RooLagrangianMorphFunc}}
 
 \paragraph{What it is.} Any distribution at couplings $\theta$ is written as a linear
 combination of $N$ base distributions,
@@ -341,7 +344,7 @@ samples as unknowns, so it is an interpolation, not a fit. There is no smoothing
 observable, and the statistical errors of distant points are amplified by large weights.
 \textbf{(Q1)} no (square system); \textbf{(Q2)--(Q4)} no.
 
-\subsection{Overdetermined morphing: Belyaev, Konoplich, Prokofiev (2025) \cite{Belyaev2025}}
+\subsection{Overdetermined morphing: Belyaev, Konoplich, Prokofiev (2025) \cite{Belyaev2025}\bibkey{Belyaev:2025sgt}}
 
 \paragraph{What they did.} Use more base samples than unknowns and solve by least squares via
 a QR factorisation, $x = R^{-1}Q^{\mathsf T}y$, to stabilise morphing far from the base
@@ -354,7 +357,7 @@ over-determined fit, \textbf{(Q1)}, in 2025. Again no smoothing across bins, and
 squares is unweighted. Our IRLS with Poisson variances is the statistically correct version
 of their step.
 
-\subsection{EFT-aware histograms in CMS \cite{Mohrman2023}}
+\subsection{EFT-aware histograms in CMS \cite{Mohrman2023}\bibkey{Mohrman:2023}}
 
 \paragraph{What it is.} In the CMS top-quark EFT analyses (\code{topcoffea}, \code{histEFT}),
 each simulated event carries a quadratic in the Wilson coefficients, fixed by MadGraph
@@ -370,7 +373,7 @@ couplings is not available in the same way.
 \section{Machine learning}
 \label{sec:ml}
 
-\subsection{Quadratic classifier: Chen, Glioti, Panico, Wulzer (2021) \cite{Chen2021}}
+\subsection{Quadratic classifier: Chen, Glioti, Panico, Wulzer (2021) \cite{Chen2021}\bibkey{Chen:2020mev}}
 
 \paragraph{What they did.} For one Wilson coefficient $c$, the ratio of EFT to SM
 differential cross sections is a quadratic in $c$ at every point $x$ of phase space. They
@@ -393,7 +396,7 @@ finding that, for $m_{hh}$, a 920-parameter linear model matches a network is a 
 counterpoint. \textbf{(Q2)} yes in spirit (smooth functions of $x$ with built-in coupling
 dependence), but not for HH, not fitted to bins, and without uncertainties.
 
-\subsection{MadMiner \cite{Brehmer2018} and di-Higgs SBI \cite{Mastandrea2024}}
+\subsection{MadMiner \cite{Brehmer2018}\bibkey{Brehmer:2018kdj} and di-Higgs SBI \cite{Mastandrea2024}\bibkey{Mastandrea:2024irf}}
 
 \paragraph{What they did.} MadMiner uses morphing-aware likelihood-ratio estimators: the
 matrix element is ``a polynomial over chosen Wilson coefficients''. Mastandrea, Nachman and
@@ -406,7 +409,7 @@ the new parameter point is close to the original one''.
 polynomial structure is the standard way to carry coupling dependence; no smooth $m_{hh}$
 coefficients.
 
-\subsection{Learned loop amplitudes: Bahl, Braun, Heinrich, Plehn, Revelli (2026) \cite{Bahl2026}}
+\subsection{Learned loop amplitudes: Bahl, Braun, Heinrich, Plehn, Revelli (2026) \cite{Bahl2026}\bibkey{Bahl:2026qaf}}
 
 \paragraph{What they did.} Neural surrogates for the one- and two-loop $gg\to hh$ amplitudes
 with full top-mass dependence, with calibrated uncertainties, identification of poorly
@@ -425,7 +428,7 @@ five HEFT couplings.
 \section{Statistics: the model has a name}
 \label{sec:stats}
 
-\subsection{Varying-coefficient models: Hastie and Tibshirani (1993) \cite{HastieTibshirani1993}}
+\subsection{Varying-coefficient models: Hastie and Tibshirani (1993) \cite{HastieTibshirani1993}\bibkey{Hastie:1993}}
 
 \paragraph{What it is.} A regression in which the coefficients of known covariates are
 themselves smooth functions of another variable, the ``effect modifier'' $r$:
@@ -433,15 +436,15 @@ themselves smooth functions of another variable, the ``effect modifier'' $r$:
 \eta = \beta_0(r) + \sum_i x_i\,\beta_i(r).
 \end{equation}
 The $\beta_i(r)$ are estimated with smoothing splines or, later, P-splines
-\cite{EilersMarx1996,EilersMarx2021}.
+\cite{EilersMarx1996,EilersMarx2021}\bibkey{Eilers:1996, Eilers:2021}.
 
 \paragraph{The match.} Set $x_i = C_i(\theta)$, $\beta_i = a_i$, $r = m_{hh}$, and
 $\eta = d\sigma/dm$: \cref{eq:ours} \emph{is} a varying-coefficient model with 23 covariates,
 no intercept, and an identity link. This answers \textbf{(Q2)} at the level of statistical
 structure: smooth coefficient functions of a covariate are textbook.
 
-\subsection{Penalised composite link model: Eilers (2007) \cite{Eilers2007}, Rizzi, Gampe,
-Eilers (2015) \cite{Rizzi2015}}
+\subsection{Penalised composite link model: Eilers (2007) \cite{Eilers2007}\bibkey{Eilers:2007}, Rizzi, Gampe,
+Eilers (2015) \cite{Rizzi2015}\bibkey{Rizzi:2015}}
 
 \paragraph{What it is.} Counts $y_k$ are observed in coarse groups (age groups, income
 brackets). The underlying fine-grained distribution $\gamma$ is smooth. The composite link
@@ -475,21 +478,21 @@ integrals. Our merged-bin test (fit 30~GeV bins, predict the 15~GeV split) is ex
 \subsection{Older and related ideas}
 
 \begin{itemize}
-  \item \textbf{Histosplines} (Boneva, Kendall, Stefanov 1971) \cite{Boneva1971}: splines
+  \item \textbf{Histosplines} (Boneva, Kendall, Stefanov 1971) \cite{Boneva1971}\bibkey{Boneva:1971}: splines
     whose integrals over each histogram bin equal the bin content. The first appearance of the
     integral constraint, as interpolation rather than fitting.
-  \item \textbf{Evidence and REML for smoothing parameters}: MacKay \cite{MacKay1992} for
-    the Bayesian evidence; Wood \cite{Wood2011} for the REML/marginal-likelihood methods that
+  \item \textbf{Evidence and REML for smoothing parameters}: MacKay \cite{MacKay1992}\bibkey{MacKay:1992} for
+    the Bayesian evidence; Wood \cite{Wood2011}\bibkey{Wood:2011} for the REML/marginal-likelihood methods that
     are now standard in generalised additive models (\code{mgcv}). Our 23 $\lambda_i$ follow
     this route.
-  \item \textbf{P-splines in HEP}: Whitehorn, van Santen, Lafebre \cite{Whitehorn2013} fit
+  \item \textbf{P-splines in HEP}: Whitehorn, van Santen, Lafebre \cite{Whitehorn2013}\bibkey{Whitehorn:2013nh} fit
     tensor-product penalised B-splines to IceCube photon tables of up to six dimensions, by
     penalised least squares with one $\lambda$ per dimension (the paper does not choose them
     automatically), with non-negativity and monotonicity where needed. It shows that spline
     surrogates for large Monte Carlo tables are accepted practice in HEP.
 \end{itemize}
 
-\subsection{Poisson versus Neyman $\chi^2$: Baker and Cousins (1984) \cite{BakerCousins1984}}
+\subsection{Poisson versus Neyman $\chi^2$: Baker and Cousins (1984) \cite{BakerCousins1984}\bibkey{Baker:1983tu}}
 \label{sec:baker}
 
 Weighting a fit by the \emph{observed} counts biases it low; the likelihood with the
@@ -508,19 +511,19 @@ which weights its least-squares fits use.
 \toprule
 Ingredient & Closest prior work & Status \\
 \midrule
-23-term NLO HEFT form & Buchalla et al.\ \cite{Buchalla2018} & standard \\
-Per-bin coefficients from many runs (free fit) & Carvalho \cite{Carvalho2017}, Alasfar
-  \cite{Alasfar2023}, Belyaev \cite{Belyaev2025} & standard \\
+23-term NLO HEFT form & Buchalla et al.\ \cite{Buchalla2018}\bibkey{Buchalla:2018rrb} & standard \\
+Per-bin coefficients from many runs (free fit) & Carvalho \cite{Carvalho2017}\bibkey{Carvalho:2017vnu}, Alasfar
+  \cite{Alasfar2023}\bibkey{Alasfar:2023xpc}, Belyaev \cite{Belyaev2025}\bibkey{Belyaev:2025sgt} & standard \\
 Smooth functions of $x$ times known polynomial in couplings
-  & Chen et al.\ \cite{Chen2021}; VCM \cite{HastieTibshirani1993} & known, not for HH \\
-Spline density fitted to bin integrals of counts & PCLM \cite{Eilers2007,Rizzi2015};
-  histospline \cite{Boneva1971} & known, not in HEP EFT \\
-Smoothing parameters by evidence & MacKay \cite{MacKay1992}, Wood \cite{Wood2011}
+  & Chen et al.\ \cite{Chen2021}\bibkey{Chen:2020mev}; VCM \cite{HastieTibshirani1993}\bibkey{Hastie:1993} & known, not for HH \\
+Spline density fitted to bin integrals of counts & PCLM \cite{Eilers2007,Rizzi2015}\bibkey{Eilers:2007, Rizzi:2015};
+  histospline \cite{Boneva1971}\bibkey{Boneva:1971} & known, not in HEP EFT \\
+Smoothing parameters by evidence & MacKay \cite{MacKay1992}\bibkey{MacKay:1992}, Wood \cite{Wood2011}\bibkey{Wood:2011}
   & standard in statistics \\
-Exact Poisson variances from integer counts; IRLS & Baker--Cousins \cite{BakerCousins1984}
+Exact Poisson variances from integer counts; IRLS & Baker--Cousins \cite{BakerCousins1984}\bibkey{Baker:1983tu}
   & standard idea; count recovery is ours \\
 Threshold factor $\phi(m)$ & phase-space $\beta$ factor & physics; trivial \\
-Model error $\propto$ cancellation & Cadamuro et al.\ \cite{Cadamuro2025} (qualitative)
+Model error $\propto$ cancellation & Cadamuro et al.\ \cite{Cadamuro2025}\bibkey{Cadamuro:2025car} (qualitative)
   & \textbf{not found} \\
 Within-bin validation (merged-bin test) & PCLM ungrouping & \textbf{not found in HEP} \\
 \textbf{All of the above, for $d\sigma/dm_{hh}$} & --- & \textbf{not found} \\
@@ -558,7 +561,7 @@ parametrisation of the HEFT coefficients in physics. Specific to this work:
   \item[``The discrepancy term is ad hoc.''] It has three parameters, is fitted on training
     spectra and calibrated on held-out ones (pull s.d.\ 1.00 in every cancellation fifth),
     and its form is motivated by the destructive-interference effect seen independently in
-    ref.~\cite{Cadamuro2025}.
+    ref.~\cite{Cadamuro2025}\bibkey{Cadamuro:2025car}.
 \end{description}
 \end{watch}
 
@@ -568,23 +571,23 @@ parametrisation of the HEFT coefficients in physics. Specific to this work:
 
 \paragraph{For the paper.}
 \begin{enumerate}
-  \item In the introduction, cite \cite{Buchalla2018,Heinrich2020,Alasfar2023} as the
+  \item In the introduction, cite \cite{Buchalla2018,Heinrich2020,Alasfar2023}\bibkey{Buchalla:2018rrb, Heinrich:2020abc, Alasfar:2023xpc} as the
     per-bin baseline and say that the free $23\times80$ fit reproduces that approach with a
     much larger sample.
-  \item Name the model: ``a varying-coefficient model \cite{HastieTibshirani1993} estimated
-    as a penalised composite link model \cite{Eilers2007,Rizzi2015}''.
-  \item Cite \cite{Chen2021,Brehmer2018} when motivating HEFTNet: polynomial in the
+  \item Name the model: ``a varying-coefficient model \cite{HastieTibshirani1993}\bibkey{Hastie:1993} estimated
+    as a penalised composite link model \cite{Eilers2007,Rizzi2015}\bibkey{Eilers:2007, Rizzi:2015}''.
+  \item Cite \cite{Chen2021,Brehmer2018}\bibkey{Chen:2020mev, Brehmer:2018kdj} when motivating HEFTNet: polynomial in the
     couplings, learned functions of the kinematics.
-  \item Cite \cite{Cadamuro2025} and \cite{Heinrich2020} (grid, Sudakov) when introducing the
+  \item Cite \cite{Cadamuro2025}\bibkey{Cadamuro:2025car} and \cite{Heinrich2020}\bibkey{Heinrich:2020abc} (grid, Sudakov) when introducing the
     cancellation-dependent discrepancy.
   \item Offer the smooth $a_i(m)$ and their covariance as a drop-in replacement for the
-    per-bin $d\textbf{A}$ tables of \cite{Alasfar2023}: same \cref{eq:alasfar}, evaluated at
+    per-bin $d\textbf{A}$ tables of \cite{Alasfar2023}\bibkey{Alasfar:2023xpc}: same \cref{eq:alasfar}, evaluated at
     any $m_{hh}$ or integrated over any binning.
 \end{enumerate}
 
 \paragraph{Concrete follow-ups.}
 \begin{enumerate}
-  \item Download the 13~TeV ancillary CSV of \cite{Buchalla2018} (and the WG $d\textbf{A}$
+  \item Download the 13~TeV ancillary CSV of \cite{Buchalla2018}\bibkey{Buchalla:2018rrb} (and the WG $d\textbf{A}$
     files if public) and overlay their $\tilde A_i$ on our $a_i(m)$ with bands, after
     matching conventions. Agreement validates both; differences in the tail show the gain.
   \item Ask whether the WG fit weights are observed or predicted variances.

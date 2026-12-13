@@ -1,0 +1,33 @@
+% ----------------------------------------------------------------------------
+% Using dihiggs.bib in the JHEP paper (Overleaf JHEP template, jheppub.sty)
+%
+% 1. Upload dihiggs.bib next to the main .tex file. JHEP.bst comes with the
+%    JHEP template; if it is missing, download it from the JHEP author pages
+%    (https://jhep.sissa.it/jhep/help/JHEP_TeXclass.jsp) and upload it too.
+% 2. Delete the \begin{thebibliography} ... \end{thebibliography} block.
+% 3. Keep every \cite{...} as it is: the keys of the old \bibitem's are kept.
+% ----------------------------------------------------------------------------
+
+\documentclass[a4paper,11pt]{article}
+\usepackage{jheppub}       % also loads hyperref, which JHEP.bst needs (\href links to DOIs and arXiv)
+
+\begin{document}
+
+% ... title, authors, abstract, \maketitle, main text with \cite{...} ...
+
+\appendix
+\input{appendix_A_smooth}
+\input{appendix_B_density}
+
+% Optional: list literature-review items that the text does not cite
+% (delete the keys you do not want, or the whole command):
+% \nocite{Carvalho:2015ttv,Carvalho:2016rys,Carvalho:2017vnu,Cadamuro:2025car,
+%         ATLAS:2015rmd,ROOT:RooLagrangianMorphFunc,Belyaev:2025sgt,Mohrman:2023,
+%         Chen:2020mev,Brehmer:2018kdj,Mastandrea:2024irf,Bahl:2026qaf,
+%         Hastie:1993,Eilers:2021,Eilers:2007,Rizzi:2015,Boneva:1971,Wood:2011,
+%         Whitehorn:2013nh}
+
+\bibliographystyle{JHEP}
+\bibliography{dihiggs}     % the file name without .bib
+
+\end{document}

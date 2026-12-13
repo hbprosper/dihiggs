@@ -1,7 +1,10 @@
 # Paper figure: the 40 cubic B-splines B_j(m) of the smooth model (top) and the
 # basis functions phi(m) B_j(m) that the coefficients beta_ij multiply (bottom).
-# Breakpoints are uniform in sqrt(m - 250 GeV); the knot vector is clamped
+# The 38 breakpoints are m_b = 2 m_h + x_b^2 with x_b = b sqrt(1250 GeV)/37,
+# b = 0, ..., 37: uniform in x = sqrt(m - 2 m_h), so the B-splines live on
+# non-uniform intervals in m, short near threshold. The knot vector is clamped
 # (each end point repeated), so the B_j sum to 1 everywhere on [250, 1500] GeV.
+# Updated: Dec 10 2026 HBP: m instead of m_hh; the knot formula on the figure
 import numpy as np, matplotlib.pyplot as plt
 from matplotlib.colors import Normalize
 from matplotlib.cm import ScalarMappable
@@ -34,7 +37,7 @@ for j in range(J):
     a1.plot(m, Bj[:, j], color=cols[j], lw=1.3)
     a2.plot(m, phi * Bj[:, j], color=cols[j], lw=1.3)
 a1.plot(m, Bj.sum(1), 'k--', lw=1.0)
-a1.text(330, 1.04, r'$\sum_j B_j(m_{hh}) = 1$', fontsize=12, va='bottom')
+a1.text(330, 1.04, r'$\sum_j B_j(m) = 1$', fontsize=12, va='bottom')
 a2.plot(m, phi, 'k--', lw=1.0, label=r'$\phi(m) = \sqrt{1 - 4m_h^2/m^2}$')
 
 # breakpoints (knots) as ticks along the bottom of each panel
@@ -45,11 +48,13 @@ for ax in (a1, a2):
     ax.axvspan(1455, 1500, color='0.9', lw=0, zorder=0)
 a1.set_ylim(-0.05, 1.75); a2.set_ylim(-0.05, 1.2)
 a1.set_yticks([0, 0.5, 1.0]); a2.set_yticks([0, 0.5, 1.0])
-a1.set_ylabel(r'$B_j(m_{hh})$')
+a1.set_ylabel(r'$B_j(m)$')
 a2.legend(frameon=False, loc='upper right', fontsize=12)
-a2.set_ylabel(r'$\phi(m_{hh})\,B_j(m_{hh})$')
-a2.set_xlabel(r'$m_{hh}$ [GeV]')
-a1.text(0.02, 0.97, r'40 cubic B-splines, clamped knots' + '\n' + r'uniform in $\sqrt{m_{hh}-250~\mathrm{GeV}}$',
+a2.set_ylabel(r'$\phi(m)\,B_j(m)$')
+a2.set_xlabel(r'$m$ [GeV]')
+a1.text(0.02, 0.97, r'40 cubic B-splines' + '\n'
+        + r'$m_n = 250 + (n \Delta x)^2$,' + '\n'
+        + r'$\Delta x = \sqrt{1250~\mathrm{GeV}}/37$, $n = 0,\dots,37$',
         transform=a1.transAxes, ha='left', va='top', fontsize=11.5)
 
 # inset: the crowded region just above threshold

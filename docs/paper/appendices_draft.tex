@@ -5,7 +5,7 @@
 %     \input{appendix_B_density}
 \clearpage
 % copy the figures fig_basis.pdf, fig_spectra_dz.pdf, fig_A_*.pdf, fig_B_*.pdf,
-% and add appendices_refs.bib to the bibliography. The appendices use only
+% and use dihiggs.bib as the bibliography (dihiggs_bib_snippet.tex). The appendices use only
 % amsmath, graphicx and booktabs.
 \documentclass[a4paper,11pt]{article}
 \IfFileExists{jheppub.sty}{\usepackage{jheppub}\def\HAVEJHEP{}}{\usepackage[margin=1in]{geometry}\usepackage{hyperref}}
@@ -29,5 +29,5 @@
 \input{appendix_B_density}
 \clearpage
 \ifdefined\HAVEJHEP\bibliographystyle{JHEP}\else\bibliographystyle{unsrtnat}\fi
-\bibliography{appendices_refs}
+\bibliography{dihiggs}
 \end{document}

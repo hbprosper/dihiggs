@@ -1,0 +1,46 @@
+\documentclass{article}
+\usepackage{amsmath}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta}
+\definecolor{trainable}{HTML}{1B6CA8}
+\definecolor{physics}{HTML}{2E933C}
+\definecolor{datac}{HTML}{7B4EA3}
+\begin{document}
+
+% ---- settings for figure 1: change these, not the picture ----------------
+\tikzset{
+  fig1 axis/.style   = {->, line width=0.6pt},                  % the two axes
+  fig1 grid/.style   = {gray!50, line width=0.4pt},             % the vertical knot lines
+  fig1 curve/.style  = {trainable, line width=1.2pt},           % a_i(m), the blue curve
+  fig1 bump/.style   = {datac!70, line width=0.6pt},            % the B-splines, purple
+  fig1 bin/.style    = {fill=physics!15},                       % the shaded bin
+  fig1 label/.style  = {font=\footnotesize},                    % all text in the picture
+}
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[xscale=1.3, yscale=1.4, >=Stealth]
+  % axes
+  \draw[fig1 axis] (0,0) -- (9.2,0) node[right] {$m_{hh}$};
+  \draw[fig1 axis] (0,0) -- (0,2.2) node[above] {$a_i(m)$};
+  % vertical lines at the knots
+  \foreach \x in {0.4,1.2,2.0,2.8,3.6,4.4,5.2,6.0,6.8,7.6,8.4} \draw[fig1 grid] (\x,0) -- (\x,1.9);
+  % the shaded bin and its label
+  \fill[fig1 bin] (2.8,0) rectangle (3.6,1.9);
+  \node[fig1 label, physics!60!black] at (3.2,2.05) {bin $k$};
+  % the coefficient function
+  \draw[fig1 curve, domain=0.2:8.8, samples=120]
+    plot (\x, {0.15 + 1.45*exp(-0.35*(\x-2.2)^2) + 0.35*exp(-0.05*(\x-6)^2)});
+  % the B-spline bumps
+  \foreach \c in {1.0,2.0,3.0,4.0,5.0,6.0,7.0,8.0}
+    \draw[fig1 bump, domain={\c-1.2}:{\c+1.2}, samples=40] plot (\x, {0.55*exp(-2.2*(\x-\c)^2)});
+  % labels
+  \node[fig1 label, trainable, align=left] at (7.2,1.35) {$a_i(m) = \phi\sum_j \beta_{ij}B_j(m)$};
+  \node[fig1 label, datac!70!black] at (8.6,0.75) {$B_j(m)$};
+  \node[fig1 label, physics!60!black, align=center] at (3.2,-0.45) {POWHEG gives $\int_{\text{bin }k}$};
+\end{tikzpicture}
+\caption{A coefficient function (blue) is a weighted sum of local spline bumps (purple). The data constrain its
+integral over each bin (green), not its value at the centre.}
+\end{figure}
+\end{document}

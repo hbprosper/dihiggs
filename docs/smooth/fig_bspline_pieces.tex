@@ -1,0 +1,80 @@
+\documentclass{article}
+\usepackage{amsmath}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta}
+\definecolor{trainable}{HTML}{1B6CA8}
+\definecolor{physics}{HTML}{2E933C}
+\definecolor{datac}{HTML}{7B4EA3}
+\definecolor{warn}{HTML}{C0392B}
+\begin{document}
+
+% ---- settings for the B-spline figure: change these, not the picture -----
+\tikzset{
+  bs axis/.style    = {->, line width=0.6pt},                    % the two axes
+  bs knot/.style    = {gray!50, line width=0.4pt, dashed},       % vertical lines at the knots
+  bs zero/.style    = {black, line width=1.4pt},                 % B_{0,3} = 0 outside [t_0, t_4]
+  bs piece/.style   = {line width=1.4pt},                        % each cubic, inside its own interval = B_{0,3}
+  bs label/.style   = {font=\footnotesize},                      % labels: knots, ticks, c_1 ... c_4
+  bs equation/.style= {font=\footnotesize},                      % the four equations
+}
+% the colours of the four cubic pieces c_1 ... c_4
+\colorlet{c1col}{trainable}
+\colorlet{c2col}{physics}
+\colorlet{c3col}{datac}
+\colorlet{c4col}{warn}
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[x=2.4cm, y=5cm, >=Stealth]
+  % Uniform knots t_0 = 0, t_1 = 1, ..., t_4 = 4 (in units of the knot spacing).
+  % B_{0,3} is non-zero only on [t_0, t_4]; on each of the four intervals it is
+  % one cubic polynomial:
+  %   c_1(x) = x^3/6                               on [t_0, t_1]
+  %   c_2(x) = (-3x^3 + 12x^2 - 12x + 4)/6         on [t_1, t_2]
+  %   c_3(x) = ( 3x^3 - 24x^2 + 60x - 44)/6        on [t_2, t_3]
+  %   c_4(x) = (4 - x)^3/6                         on [t_3, t_4]
+  % At every join the value, slope and curvature of neighbouring pieces agree.
+
+  % axes
+  \draw[bs axis] (-0.3,0) -- (4.5,0) node[right] {$m$};
+  \draw[bs axis] (0,0) -- (0,1.12) node[above] {$B_{0,3}(m)$};
+
+  % knots
+  \foreach \i in {1,...,4} \draw[bs knot] (\i,0) -- (\i,0.8);
+  \foreach \i in {0,...,4} {
+    \node[bs label, below] at (\i,0) {$t_{\i}$};
+  }
+  % tick marks at 1/6 and 2/3 (the values at t_1, t_3 and t_2)
+  \draw (-0.04,0.1667) -- (0.04,0.1667) node[bs label, left=4pt] {$\tfrac16$};
+  \draw (-0.04,0.6667) -- (0.04,0.6667) node[bs label, left=4pt] {$\tfrac23$};
+
+  % the B-spline itself: each cubic piece, solid, on its own interval
+  \draw[bs piece, c1col, domain=0:1, samples=40] plot (\x, {\x^3/6});
+  \draw[bs piece, c2col, domain=1:2, samples=40] plot (\x, {(-3*\x^3 + 12*\x^2 - 12*\x + 4)/6});
+  \draw[bs piece, c3col, domain=2:3, samples=40] plot (\x, {(3*\x^3 - 24*\x^2 + 60*\x - 44)/6});
+  \draw[bs piece, c4col, domain=3:4, samples=40] plot (\x, {(4-\x)^3/6});
+
+  % the four equations, x in units of the knot spacing: c_1, c_2 on the left, c_3, c_4 on the right
+  \node[bs equation, anchor=north west, align=left] at (0.15,1.08) {%
+    \textcolor{c1col}{$c_1(x) = \tfrac16\,x^3$}\\[3pt]
+    \textcolor{c2col}{$c_2(x) = \tfrac16\,(-3x^3 + 12x^2 - 12x + 4)$}};
+  \node[bs equation, anchor=north east, align=left] at (4.45,1.08) {%
+    \textcolor{c3col}{$c_3(x) = \tfrac16\,(3x^3 - 24x^2 + 60x - 44)$}\\[3pt]
+    \textcolor{c4col}{$c_4(x) = \tfrac16\,(4 - x)^3$}};
+
+  % zero outside [t_0, t_4]
+  \draw[bs zero] (-0.3,0) -- (0,0);
+  \draw[bs zero] (4,0) -- (4.5,0);
+
+  % labels of the pieces
+  \node[bs label, c1col] at (0.62,0.12) {$c_1$};
+  \node[bs label, c2col] at (1.22,0.50) {$c_2$};
+  \node[bs label, c3col] at (2.78,0.50) {$c_3$};
+  \node[bs label, c4col] at (3.38,0.12) {$c_4$};
+\end{tikzpicture}
+\caption{The cubic B-spline $B_{0,3}(m)$ on uniform knots $t_0,\dots,t_4$: four cubic polynomials
+$c_1,\dots,c_4$, one on each knot interval, joined with continuous value, slope and curvature ($x$ in units of the knot spacing, $t_j = j$). It is zero outside
+$[t_0, t_4]$, and its maximum, $2/3$, is at $t_2$.}
+\end{figure}
+\end{document}

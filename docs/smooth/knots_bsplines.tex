@@ -1,0 +1,387 @@
+\input{smooth_preamble}
+\usepackage{bm}
+\usepackage{array}
+\newcommand{\T}{^{\mathsf T}}
+
+\title{\textbf{Knots and B-splines in the smooth model}\\[4pt]
+\large A reference: the breakpoints, the knot vector, the Cox--de Boor recursion and the 40 basis functions}
+\author{P.~Bhat, N.~De~Filippis, K.\,F.~Johnson, H.\,B.~Prosper, R.~Starnes}
+\date{December 11, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{keyidea}[Summary]
+\begin{itemize}
+\item \textbf{Breakpoints.} $m_b = 2m_h + x_b^2$, $x_b = b\,\Delta x$, $\Delta x = \sqrt{1250~\text{GeV}}/37 = 0.9555~\text{GeV}^{1/2}$,
+  $b = 0,\dots,37$: 38 breakpoints from 250 to 1500~GeV, uniform in $x = \sqrt{m - 2m_h}$, hence dense just above threshold.
+\item \textbf{Knots} (numbered from zero, as in de Boor and SciPy). $t_0 = t_1 = t_2 = t_3 = 250$~GeV,
+  $t_{b+3} = m_b$ for $b = 0,\dots,37$, and $t_{40} = t_{41} = t_{42} = t_{43} = 1500$~GeV: 44 knots, each end point
+  repeated four times (``clamped'').
+\item \textbf{B-splines.} $B_{n,3}$, the cubic B-spline on the five knots $t_n,\dots,t_{n+4}$, from the Cox--de Boor
+  recursion with the convention $0/0 = 0$; $n = 0,\dots,39$.
+\item \textbf{Basis functions.} $B_j = B_{j-1,\,3}$, $j = 1,\dots,40$. The 34 functions $B_4,\dots,B_{37}$
+  ($n = 3,\dots,36$) span five distinct knots and have four cubic pieces; the three at each end span repeated knots and
+  have 1, 2 or 3 pieces.
+\end{itemize}
+\end{keyidea}
+
+\tableofcontents
+
+% ===========================================================================
+\section{The breakpoints}
+\label{sec:breaks}
+
+The coefficient functions $a_i(m)$ change fastest just above threshold, $m = 2m_h = 250$~GeV, and slowly above about
+600~GeV. The breakpoints (the distinct knots) are therefore spaced uniformly not in $m$ but in
+\begin{equation}
+  x = \sqrt{m - 2m_h}\,,
+\end{equation}
+which stretches the threshold region. With 38 breakpoints from 250 to 1500~GeV,
+\begin{equation}
+  \boxed{\;m_b = 2m_h + x_b^2,\qquad x_b = b\,\Delta x,\qquad b = 0,1,\dots,37,\;}
+  \label{eq:breaks}
+\end{equation}
+with $\Delta x = \sqrt{1500 - 250}/37~\text{GeV}^{1/2} = 0.9555~\text{GeV}^{1/2}$.
+The spacing in $m$ grows linearly with $b$: $m_{b+1} - m_b = (2b+1)\,\Delta x^2 = (2b+1)\times0.913$~GeV, from 0.91~GeV
+for the first interval to 66.7~GeV for the last. In \file{dihiggs/smooth.py} the 38 breakpoints are
+\code{SplineBasis.breaks} (the code's $J - k + 1 = 40 - 3 + 1 = 38$).
+
+\begin{center}
+\begin{tabular}{@{}rrr@{\hspace{3em}}rrr@{}}
+\toprule
+$b$ & $x_b$ [GeV$^{1/2}$] & $m_b$ [GeV] & $b$ & $x_b$ [GeV$^{1/2}$] & $m_b$ [GeV] \\
+\midrule
+0 & 0.0000 & 250.000 & 32 & 30.5776 & 1184.989 \\
+1 & 0.9555 & 250.913 & 33 & 31.5331 & 1244.339 \\
+2 & 1.9111 & 253.652 & 34 & 32.4887 & 1305.515 \\
+3 & 2.8666 & 258.218 & 35 & 33.4442 & 1368.517 \\
+4 & 3.8222 & 264.609 & 36 & 34.3998 & 1433.346 \\
+5 & 4.7777 & 272.827 & 37 & 35.3553 & 1500.000 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+% ===========================================================================
+\section{The knot vector}
+\label{sec:knots}
+
+\paragraph{Labelling.} A cubic B-spline needs five knots, so near each end three knots are needed beyond the
+breakpoints. They are placed \emph{on} the end points, and the 44 knots are numbered from zero, as in de Boor's book
+and in SciPy:
+\begin{equation}
+  t_0 = t_1 = t_2 = t_3 = 250~\text{GeV},\qquad t_{b+3} = m_b\ \ (b = 0,\dots,37),\qquad
+  t_{40} = t_{41} = t_{42} = t_{43} = 1500~\text{GeV}.
+  \label{eq:clamped}
+\end{equation}
+The knot index and the breakpoint index therefore differ by three: $t_3 = m_0$, $t_4 = m_1$, \dots, $t_{40} = m_{37}$.
+Repeating each end point so that it appears four times ($= k + 1$ for degree $k = 3$) is called \emph{clamping}.
+
+\begin{aside}[Why clamp]
+With knots only at the 38 breakpoints there would be only 34 cubic B-splines (one for each run of five consecutive
+breakpoints), and near the two ends fewer than four of them would overlap, so they could not sum to one there. Clamping
+adds three B-splines at each end that make up the shortfall. The result: the 40 B-splines sum to one everywhere on
+$[250, 1500]$~GeV, only $B_1$ is non-zero at 250~GeV and only $B_{40}$ at 1500~GeV, each equal to 1 there, so the
+value of a spline $\sum_j\beta_jB_j$ at an end point is exactly its first or last coefficient.
+\Cref{sec:whyclamp} spells out what would go wrong without it.
+\end{aside}
+
+\paragraph{In the code.} The array \code{SplineBasis.knots} in \file{dihiggs/smooth.py} is exactly this vector,
+\code{knots[i]} $= t_i$, and column $j - 1$ of the design matrix is $B_j = B_{j-1,3}$.
+
+\paragraph{Another labelling you may meet.} Some texts number the knots by the breakpoint index instead, so that the
+first breakpoint is knot 0 and the repeated end knots get indices $-3,-2,-1$. In that labelling $B_j = B_{j-4,3}$. The
+functions are the same; only the second index of $B_{n,3}$ shifts by three. A text should say which labelling it uses.
+
+% ===========================================================================
+\section{The Cox--de Boor recursion}
+\label{sec:coxdeboor}
+
+B-splines of degree $k$ are built from those of degree $k-1$, starting from indicator functions of the knot intervals:
+\begin{align}
+  B_{n,0}(m) &= \begin{cases} 1 & t_n \le m < t_{n+1}\\ 0 & \text{otherwise}\end{cases}
+  \label{eq:B0}\\[4pt]
+  B_{n,k}(m) &= \frac{m - t_n}{t_{n+k} - t_n}\,B_{n,k-1}(m) \;+\; \frac{t_{n+k+1} - m}{t_{n+k+1} - t_{n+1}}\,B_{n+1,k-1}(m).
+  \label{eq:coxdeboor}
+\end{align}
+
+\begin{assume}[The convention for repeated knots: $0/0 = 0$]
+If a denominator in \cref{eq:coxdeboor} is zero, the term is dropped. This is not an arbitrary rule. The denominator
+$t_{n+k} - t_n$ vanishes only if all the knots $t_n,\dots,t_{n+k}$ under $B_{n,k-1}$ coincide; then every interval
+under $B_{n,k-1}$ has zero width, $B_{n,k-1}$ is identically zero by \cref{eq:B0}, and the term would contribute
+nothing anyway. Likewise for the second term. With this convention the recursion needs no special cases for the
+clamped ends.
+\end{assume}
+
+\paragraph{Properties} (for the cubic case, $k = 3$):
+\begin{enumerate}
+\item \textbf{Local support.} $B_{n,3}$ is non-zero only on $[t_n, t_{n+4})$: four knot intervals.
+\item \textbf{Piecewise cubic.} On each knot interval $B_{n,3}$ is a cubic polynomial in $m$. Intervals of zero
+  width carry no piece, so a B-spline over $r$ repeated knots has fewer than four pieces.
+\item \textbf{Smoothness.} At a knot of multiplicity $\mu$ the B-splines are continuous with $3-\mu$ continuous
+  derivatives: value, slope and curvature continuous at every simple knot ($\mu = 1$), i.e.\ everywhere inside
+  $(250, 1500)$~GeV. Only at the clamped end points ($\mu = 4$) is continuity lost, where nothing needs to join.
+\item \textbf{Non-negative} and, with clamping, a \textbf{partition of unity}: $\sum_{n=0}^{39}B_{n,3}(m) = 1$ for
+  $250 \le m \le 1500$~GeV (in the code, to $4\times10^{-16}$).
+\end{enumerate}
+
+% ===========================================================================
+\section{The four cubic pieces of an interior B-spline}
+\label{sec:pieces}
+
+For uniform knots, $t_n = n$ in units of the knot spacing, the recursion gives the familiar bump on $[0, 4]$:
+\begin{equation}
+\begin{aligned}
+  c_1(x) &= \tfrac16x^3, & c_2(x) &= \tfrac16(-3x^3 + 12x^2 - 12x + 4),\\
+  c_3(x) &= \tfrac16(3x^3 - 24x^2 + 60x - 44), & c_4(x) &= \tfrac16(4 - x)^3,
+\end{aligned}
+\end{equation}
+on $[0,1)$, $[1,2)$, $[2,3)$ and $[3,4)$, with values $\tfrac16$, $\tfrac23$, $\tfrac16$ at the three interior knots
+(\cref{fig:bump}).
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[x=2.2cm, y=4.2cm, >=Stealth, font=\footnotesize]
+  \draw[->, line width=0.6pt] (-0.3,0) -- (4.5,0) node[right] {$x$};
+  \draw[->, line width=0.6pt] (0,0) -- (0,0.85) node[above] {$B_{0,3}$};
+  \foreach \i in {1,...,4} \draw[gray!50, dashed] (\i,0) -- (\i,0.75);
+  \foreach \i in {0,...,4} \node[below] at (\i,0) {$t_{\i}$};
+  \draw (-0.04,0.1667) -- (0.04,0.1667) node[left=4pt] {$\tfrac16$};
+  \draw (-0.04,0.6667) -- (0.04,0.6667) node[left=4pt] {$\tfrac23$};
+  \draw[trainable, line width=1.4pt, domain=0:1, samples=40] plot (\x, {\x^3/6});
+  \draw[physics, line width=1.4pt, domain=1:2, samples=40] plot (\x, {(-3*\x^3 + 12*\x^2 - 12*\x + 4)/6});
+  \draw[datac, line width=1.4pt, domain=2:3, samples=40] plot (\x, {(3*\x^3 - 24*\x^2 + 60*\x - 44)/6});
+  \draw[warn, line width=1.4pt, domain=3:4, samples=40] plot (\x, {(4-\x)^3/6});
+  \draw[line width=1.4pt] (-0.3,0) -- (0,0);  \draw[line width=1.4pt] (4,0) -- (4.5,0);
+  \node[trainable] at (0.62,0.12) {$c_1$}; \node[physics] at (1.22,0.5) {$c_2$};
+  \node[datac] at (2.78,0.5) {$c_3$};     \node[warn] at (3.38,0.12) {$c_4$};
+\end{tikzpicture}
+\caption{The cubic B-spline on uniform knots: four cubic pieces joined with continuous value, slope and curvature.}
+\label{fig:bump}
+\end{figure}
+
+\begin{watch}[The model's B-splines are cubic in $m$, not in $x$]
+The breakpoints are uniform in $x$, but each $B_j$ is a cubic polynomial in $m$ on each interval. In $m$ the 34 interior
+B-splines are therefore bumps on non-uniform intervals, lopsided towards threshold (their peaks are 0.65--0.67, not
+exactly $\tfrac23$); plotted against $x$ they look nearly, but not exactly, like \cref{fig:bump}. The shape above is
+the template; the actual pieces follow from \cref{eq:coxdeboor} with the knots \cref{eq:breaks}.
+\end{watch}
+
+% ===========================================================================
+\section{The 40 basis functions}
+\label{sec:basis}
+
+The basis functions of the model, numbered $j = 1,\dots,40$ in the text and the paper, are
+\begin{equation}
+  \boxed{\;B_j(m) = B_{j-1,\,3}(m),\qquad j = 1,\dots,40\quad(n = j - 1 = 0,\dots,39).\;}
+\end{equation}
+
+\begin{center}
+\small
+\begin{tabular}{@{}llcccl@{}}
+\toprule
+$B_j$ & $B_{n,3}$ & knots spanned & zero-width & cubic & maximum \\
+ & & & intervals & pieces & \\
+\midrule
+$B_1$ & $B_{0,3}$ & $t_0 = t_1 = t_2 = t_3,\ t_4$ & 3 & 1 & 1 at 250~GeV \\
+$B_2$ & $B_{1,3}$ & $t_1 = t_2 = t_3,\ t_4,\ t_5$ & 2 & 2 & 0.735 at 250.5~GeV \\
+$B_3$ & $B_{2,3}$ & $t_2 = t_3,\ t_4,\ t_5,\ t_6$ & 1 & 3 & 0.656 at 251.9~GeV \\
+$B_4,\dots,B_{37}$ & $B_{3,3},\dots,B_{36,3}$ & $t_n,\dots,t_{n+4}$, distinct & 0 & 4 & 0.65--0.67 \\
+$B_{38}$ & $B_{37,3}$ & $t_{37},\ t_{38},\ t_{39},\ t_{40} = t_{41}$ & 1 & 3 & 0.594 at 1427~GeV \\
+$B_{39}$ & $B_{38,3}$ & $t_{38},\ t_{39},\ t_{40} = t_{41} = t_{42}$ & 2 & 2 & 0.595 at 1470~GeV \\
+$B_{40}$ & $B_{39,3}$ & $t_{39},\ t_{40} = \dots = t_{43}$ & 3 & 1 & 1 at 1500~GeV \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent The 34 functions $B_4,\dots,B_{37}$ are one for each run of five consecutive breakpoints; the six end
+functions are the ones that clamping adds. ``Zero-width intervals'' are those between coinciding knots: the pieces
+that would live there are absent, so the end functions are not squeezed copies of the interior bump but different,
+shorter functions. \Cref{fig:basis} shows all 40.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.92\textwidth]{fig_basis.pdf}
+\caption{The 40 basis functions $B_j(m)$ (top) and $\phi(m)B_j(m)$ (bottom); the ticks are the breakpoints
+\cref{eq:breaks}. (\file{docs/paper/fig_basis.pdf}.)}
+\label{fig:basis}
+\end{figure}
+
+% ===========================================================================
+\section{Why clamp: what the alternatives would do}
+\label{sec:whyclamp}
+
+Clamping is one of two ways to supply the three extra knots needed at each end. It helps to see what goes wrong with
+the other choices.
+
+\subsection{No extra knots}
+
+With knots only at the 38 breakpoints there are 34 cubic B-splines, the bumps $B_4,\dots,B_{37}$, and near the ends
+fewer than four of them overlap:
+\begin{itemize}
+\item on $[m_0, m_1)$ only one B-spline is non-zero, and it rises from zero like $(m - 2m_h)^3$; on $[m_1, m_2)$ two
+  are non-zero, on $[m_2, m_3)$ three. Only from $m_3$ on do four overlap and sum to one. The same happens on the last
+  three intervals.
+\item At $m = 2m_h$ every B-spline vanishes, so the spline vanishes there, \emph{with its slope and curvature},
+  whatever the coefficients. The same holds at 1500~GeV.
+\end{itemize}
+In the model, $a_i = \phi\sum_j\beta_{ij}B_j$, so every coefficient function would be forced to behave near threshold
+like $\sqrt{m - 2m_h}\,(m - 2m_h)^3 \propto (m - 2m_h)^{3.5}$ instead of like $\phi$ times a constant.
+\begin{itemize}
+\item \textbf{At threshold} this is a real loss. The coefficient functions vary most there (the fitted $\beta_{i1}$
+  include the largest coefficient in the fit, about 70 prior standard deviations from zero), and no coefficient
+  would set the value at 250~GeV. The affected window, 250--258~GeV, is narrow, but the integrals over the first bins
+  would carry a systematic bias.
+\item \textbf{At the upper end} the effect is milder: forcing $a_i \to 0$ at 1500~GeV with zero slope and curvature is
+  a hard, exact version of what the anchored smoothness prior does softly. But it is imposed over a wide window,
+  1305--1500~GeV, and it removes the freedom to let the data say how small the functions are there.
+\end{itemize}
+
+\subsection{Extra knots outside the range}
+
+One could instead place three distinct knots below 250~GeV and three above 1500~GeV. There are again 40 B-splines,
+and they sum to one on $[250, 1500]$~GeV, so this works. But:
+\begin{itemize}
+\item \textbf{End values are no longer single parameters.} At threshold three B-splines are non-zero, so the value
+  there is a weighted sum of $\beta_1$, $\beta_2$, $\beta_3$ (weights $\tfrac16$, $\tfrac23$, $\tfrac16$ for uniform
+  spacing), and similarly at 1500~GeV.
+\item \textbf{The outermost functions are barely constrained.} $B_1$ and $B_{40}$ would lie mostly outside the
+  bins, so the data say little about $\beta_1$ and $\beta_{40}$, and the prior has to pin them.
+\item \textbf{The knot formula does not extend downwards.} Continuing \cref{eq:breaks} to $b = -1, -2, -3$ gives
+  $x_{-b} = -x_b$ and hence $m_{-b} = m_b$: the knots fold back \emph{above} threshold instead of continuing below
+  it. A separate rule would be needed for the extra knots.
+\end{itemize}
+
+\subsection{What clamping buys}
+
+With clamped ends, $B_1(2m_h) = B_{40}(1500~\text{GeV}) = 1$ and every other $B_j$ vanishes at the end points.
+Therefore
+\begin{itemize}
+\item the spline part $a_i/\phi$ equals $\beta_{i1}$ at threshold and $\beta_{i,40}$ at 1500~GeV: the end values are
+  single parameters;
+\item the threshold behaviour of $a_i$ comes entirely from the explicit factor $\phi$, with nothing in the spline
+  fighting it;
+\item the anchoring of the smoothness prior has a direct meaning: ``$\beta_{i,40}$ is small'' means ``$a_i$ is small
+  at 1500~GeV''.
+\end{itemize}
+
+% ===========================================================================
+\section{The end functions from the recursion}
+\label{sec:ends}
+
+Applying \cref{eq:coxdeboor} with the knots \cref{eq:clamped} and the rule $0/0 = 0$ gives the end functions
+directly. All formulas below were checked against the B-splines of \file{dihiggs/smooth.py} to $3\times10^{-16}$.
+
+\subsection{\texorpdfstring{$B_1 = B_{0,3}$}{B1}: one piece}
+
+Write $h_1 = t_4 - t_3$. Step by step:
+\begin{enumerate}
+\item \emph{Degree 0.} $B_{0,0}$, $B_{1,0}$, $B_{2,0}$ are indicators of zero-width intervals: zero. $B_{3,0}$ is
+  the indicator of $[t_3, t_4)$.
+\item \emph{Degree 1.} $B_{2,1} = \frac{m - t_2}{t_3 - t_2}B_{2,0} + \frac{t_4 - m}{t_4 - t_3}B_{3,0}$; the
+  first term is $0/0$, dropped, so $B_{2,1} = (t_4 - m)/h_1$ on $[t_3, t_4)$. $B_{1,1} = B_{0,1} = 0$.
+\item \emph{Degree 2.} $B_{1,2} = \frac{t_4 - m}{t_4 - t_2}B_{2,1} = \big[(t_4 - m)/h_1\big]^2$ (first term
+  dropped).
+\item \emph{Degree 3.} $B_{0,3} = \frac{t_4 - m}{t_4 - t_1}B_{1,2}$ (first term dropped).
+\end{enumerate}
+\begin{equation}
+  \boxed{\;B_1(m) = \left(\frac{t_4 - m}{t_4 - t_3}\right)^3 = \left(\frac{m_1 - m}{m_1 - 2m_h}\right)^3,\qquad
+  2m_h \le m < m_1 .\;}
+\end{equation}
+At every step one of the two terms vanishes because of the repeated knots, so a single cubic is left, equal to 1 at
+threshold.
+
+\subsection{\texorpdfstring{$B_2 = B_{1,3}$}{B2}: two pieces}
+
+With $u = m - t_3$, $h_1 = t_4 - t_3$, $h_2 = t_5 - t_3$, the recursion gives, on $[t_3, t_4)$,
+\begin{equation}
+  B_{1,2} = \Big(\frac{h_1 - u}{h_1}\Big)^2,\qquad
+  B_{2,2} = \frac{u(h_1 - u)}{h_1^2} + \frac{u(h_2 - u)}{h_1h_2},\qquad
+  B_2 = \frac{u}{h_1}B_{1,2} + \frac{h_2 - u}{h_2}B_{2,2},
+\end{equation}
+and on $[t_4, t_5)$ only the last piece of the recursion survives:
+\begin{equation}
+  B_2(m) = \frac{(t_5 - m)^3}{(t_5 - t_3)^2\,(t_5 - t_4)} .
+\end{equation}
+
+\subsection{\texorpdfstring{$B_3 = B_{2,3}$}{B3}: three pieces}
+
+$B_3 = \frac{m - t_2}{t_5 - t_2}B_{2,2} + \frac{t_6 - m}{t_6 - t_3}B_{3,2}$, with $t_2 = t_3$, $B_{2,2}$ as above (on
+$[t_3,t_4)$ and, on $[t_4,t_5)$, $B_{2,2} = (t_5 - m)^2/[(t_5 - t_3)(t_5 - t_4)]$) and $B_{3,2}$ the ordinary quadratic
+B-spline on $t_3, t_4, t_5, t_6$. The first piece starts like $(m - t_3)^2$ (one repeated knot costs one order of
+contact with zero); the last is
+\begin{equation}
+  B_3(m) = \frac{(t_6 - m)^3}{(t_6 - t_3)(t_6 - t_4)(t_6 - t_5)},\qquad t_5 \le m < t_6 .
+\end{equation}
+The middle piece is a longer cubic; it follows from the same two lines of recursion.
+
+\subsection{The upper end: \texorpdfstring{$B_{38}$, $B_{39}$, $B_{40}$}{B38, B39, B40}}
+
+The clamped knot vector is symmetric under reflection, $m\to-m$ with $t_i\to t_{43-i}$, so the upper end functions
+are the mirror images of the lower ones. For example,
+\begin{align}
+  B_{40}(m) &= \left(\frac{m - t_{39}}{t_{40} - t_{39}}\right)^3, & t_{39} &\le m \le t_{40},\\
+  B_{39}(m) &= \frac{(m - t_{38})^3}{(t_{40} - t_{38})^2\,(t_{39} - t_{38})}, & t_{38} &\le m < t_{39},\\
+  B_{38}(m) &= \frac{(m - t_{37})^3}{(t_{40} - t_{37})(t_{39} - t_{37})(t_{38} - t_{37})}, & t_{37} &\le m < t_{38},
+\end{align}
+the first piece of each (counting from below) being the mirror of the last piece of $B_1$, $B_2$, $B_3$. The remaining
+pieces mirror those of the lower end. Because the intervals are wide at the upper end (63--67~GeV) and narrow at the
+lower end (0.9--4.6~GeV), the mirror images are not equal in shape: $B_2$ peaks at 0.735, $B_{39}$ at 0.595.
+
+% ===========================================================================
+\section{The first four basis functions explicitly}
+\label{sec:firstfour}
+
+\paragraph{A natural variable.} The polynomials are simplest in
+\begin{equation}
+  s = \frac{m - 2m_h}{\delta},\qquad \delta = \Delta x^2 = \frac{1250}{37^2}~\text{GeV} = 0.91307~\text{GeV},
+\end{equation}
+in which the breakpoints $m_b = 2m_h + \delta\,b^2$ sit at the perfect squares $s = b^2$. The knots
+$t_0,\dots,t_7$ are therefore $s = 0, 0, 0, 0, 1, 4, 9, 16$ ($m = 250$, 250, 250, 250, 250.913, 253.652,
+258.218, 264.609~GeV). Because B-splines are unchanged by an affine change of variable, applying the Cox--de Boor
+recursion \cref{eq:coxdeboor} to these knots gives polynomials in $s$ with exact rational coefficients:
+\begin{align*}
+  B_1 = B_{0,3}:\quad & (1 - s)^3 & & 0 \le s < 1\\[6pt]
+  B_2 = B_{1,3}:\quad & \tfrac{3}{16}\,s\,(7s^2 - 20s + 16) & & 0 \le s < 1\\
+                      & \tfrac{1}{48}\,(4 - s)^3 & & 1 \le s < 4\\[6pt]
+  B_3 = B_{2,3}:\quad & \tfrac{1}{144}\,s^2(108 - 49s) & & 0 \le s < 1\\
+                      & \tfrac{1}{144}\,(5s^3 - 54s^2 + 162s - 54) & & 1 \le s < 4\\
+                      & \tfrac{1}{360}\,(9 - s)^3 & & 4 \le s < 9\\[6pt]
+  B_4 = B_{3,3}:\quad & \tfrac{1}{36}\,s^3 & & 0 \le s < 1\\
+                      & -\tfrac{1}{180}\,(3s^3 - 24s^2 + 24s - 8) & & 1 \le s < 4\\
+                      & \tfrac{1}{180}\,(s - 2)(s^2 - 22s + 124) & & 4 \le s < 9\\
+                      & \tfrac{1}{1260}\,(16 - s)^3 & & 9 \le s < 16
+\end{align*}
+Each function is zero outside the intervals listed. To express them in $m$, substitute $s = (m - 2m_h)/\delta$.
+
+\paragraph{What to notice.}
+\begin{itemize}
+\item At threshold $B_1$ starts at 1, and $B_2$, $B_3$, $B_4$ start like $s$, $s^2$, $s^3$: each repeated knot
+  removes one order of contact with zero.
+\item The last piece of $B_{n,3}$ is $(t_{n+4} - s)^3$ divided by the product of the gaps
+  $(t_{n+4} - t_{n+1})(t_{n+4} - t_{n+2})(t_{n+4} - t_{n+3})$ (knots in units of $\delta$); for $B_4$ that is
+  $15\times12\times7 = 1260$. These agree with \cref{sec:ends}.
+\item $B_4$ is the first function with four pieces, like the uniform bump of \cref{sec:pieces}, but on intervals of
+  widths 1, 3, 5, 7 (in units of $\delta$), which is why its coefficients are not those of $c_1,\dots,c_4$.
+\end{itemize}
+All ten pieces were derived with \file{docs/paper/first_four.py} (SymPy) and agree with the B-splines of
+\file{dihiggs/smooth.py} to $10^{-14}$.
+
+% ===========================================================================
+\section{In the model}
+
+Each coefficient function is $a_i(m) = \phi(m)\sum_{j=1}^{40}\beta_{ij}B_j(m)$, with $\phi = \sqrt{1 - 4m_h^2/m^2}$.
+Two consequences of the construction above are used in the text:
+\begin{itemize}
+\item \textbf{Local coefficients.} $\beta_{ij}$ changes $a_i$ only on the support of $B_j$, at most four knot
+  intervals; near threshold that is a few GeV, near the upper end about 260~GeV.
+\item \textbf{End values.} Because only $B_1$ ($B_{40}$) is non-zero at 250 (1500)~GeV and equals 1 there, the spline
+  part $a_i/\phi$ equals $\beta_{i1}$ at threshold and $\beta_{i,40}$ at 1500~GeV. The smoothness prior anchors the
+  walk of the coefficients at the upper end, where the functions are close to zero (\file{smooth_model_math.pdf},
+  \S5).
+\end{itemize}
+The integrals of the basis functions over the bins, $I_{kj} = \int_{\text{bin }k}\phi B_j\,dm$, are computed by
+cutting each bin at the breakpoints, where the pieces change, and integrating each cubic piece (times $\phi$) with
+16-point Gauss--Legendre quadrature.
+
+\end{document}
