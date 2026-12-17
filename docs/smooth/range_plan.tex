@@ -1,0 +1,237 @@
+\input{smooth_preamble}
+\usepackage{bm}
+\usepackage{array}
+\newcommand{\bb}{\bm\beta}
+
+\title{\textbf{The splines on the fitted range}\\[4pt]
+\large $[255, 1455]$~GeV instead of $[250, 1500]$~GeV, breakpoints uniform in $\sqrt{m - 2m_h}$\\[4pt]
+\normalsize Plan, for review before any code is written}
+\author{P.~Bhat, N.~De~Filippis, K.\,F.~Johnson, H.\,B.~Prosper, R.~Starnes}
+\date{December 14, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent
+The B-splines of the smooth model are defined on $[250, 1500]$~GeV, although the fit uses only the 80 bins from 255
+to 1455~GeV. Defining them on the fitted range instead, with the 38 breakpoints still spaced uniformly in
+$\sqrt{m - 2m_h}$ (``option B'', chosen on December 14), is simpler to state and slightly better: the evidence rises
+by 66 in $\ln Z$, the accuracy at the $2m_t$ turnover improves, and every B-spline now overlaps the data. This plan
+says exactly what the new basis is (\S\ref{sec:basis}), what changes in the code (\S\ref{sec:code}) and in the
+documents (\S\ref{sec:docs}), how the result will be checked (\S\ref{sec:checks}), and lists the decisions for you
+(\S\ref{sec:decisions}). Notation: $\sigma_{sk}$ for the POWHEG cross sections, $t$ for knots.
+\end{abstract}
+
+\section{Why, and what the trial fits showed}
+\label{sec:why}
+
+\paragraph{The present basis spends two breakpoints where there are no data.} The breakpoints are
+$m_b = 250 + 1250\,(b/37)^2$~GeV, $b = 0,\dots,37$: 250, 250.9, 253.7, 258.2, \dots\ The first two B-splines lie
+entirely below the first bin (their support ends at 250.9 and 253.7~GeV), so the data say nothing about
+$\beta_{i1}$ and $\beta_{i2}$; only the prior fixes them. They are also why the MINUIT search needs limits on
+$\lambda_i$, and why the model ``extrapolates'' to 240--255 and 1455--1500~GeV, where we tell users not to use it.
+
+\paragraph{Trial fits} (December 14, in the cloud, with the current \file{smooth.py}; everything as in
+\file{heft\_smooth.ipynb}: $J = 40$, anchored prior, Poisson IRLS, evidence maximised with MINUIT):
+
+\begin{center}
+\small
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+basis & $\ln Z$ & $\sum\gamma_i$ & $-2\ln\lambda$ per bin & $\varepsilon$ (\%) & pull s.d. \\
+\midrule
+now & $-165108.1$ & 640.5 & 1.567 / 1.100 / 1.078 & 0.077, 0.279, 3.683 & 1.004 \\
+A & $-165101.4$ & 653.3 & 1.562 / 1.100 / 1.075 & 0.074, 0.285, 2.801 & 1.006 \\
+\textbf{B} & $\mathbf{-165041.7}$ & 675.1 & \textbf{1.559} / 1.100 / 1.074 & 0.076, 0.275, 3.659 & 1.004 \\
+\bottomrule
+\end{tabular}
+\end{center}
+\noindent Now: $[250, 1500]$~GeV, breakpoints uniform in $\sqrt{m - 250}$. A: $[255, 1455]$, uniform in
+$\sqrt{m - 255}$. B: $[255, 1455]$, uniform in $\sqrt{m - 250}$. $-2\ln\lambda$ per bin: mean over 255--555~GeV /
+above 555~GeV / median per spectrum, on the 1,000 test spectra. $\varepsilon$ at 262, 600 and 1447~GeV.
+
+For B, $\langle z^2\rangle$ by cancellation fifth is 0.98, 0.98, 1.03, 1.04, 1.00 and 95.4\% of pulls lie within
+$\pm2$, as now. The value 1.559 equals the free per-bin fit, the floor for any model of the 23-term form. The gain
+is at the $2m_t$ turnover: $-2\ln\lambda$ in the 337.5 and 352.5~GeV bins falls from 1.548 and 1.792 to 1.501 and
+1.722. Test predictions move by a median of $7\times10^{-4}$ (relative); the coefficient functions by a median of
+0.14 posterior s.d.; fit uncertainties grow by a median of 2--4\% (675 instead of 640 effective parameters).
+
+\begin{keyidea}[Why B is better: the same 38 breakpoints, all where the data are]
+Option B keeps the physics of the spacing (uniform in $\sqrt{m - 2m_h}$, dense just above threshold) and moves the
+two wasted breakpoints into the data region. Around 300--400~GeV there are now six breakpoints instead of five
+(spacing 17~GeV instead of 19~GeV at 350~GeV), which is where the top loop puts structure into the $a_i$ (the knot
+study of December 11 found the same sensitivity there). Option A, uniform in $\sqrt{m - 255}$, crowds four
+breakpoints into the first bin, which constrains them only through one integral; it gains little.
+\end{keyidea}
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[x=0.083333cm, y=1cm]
+  % axis from 240 to 420 GeV (x coordinate = m - 240)
+  \draw[gray!60] (0,0) -- (180,0);
+  \foreach \e in {255,270,...,420} { \draw[gray!50] ({\e-240},-0.12) -- ({\e-240},0.12); }
+  \foreach \e in {255,300,350,400} { \node[below, font=\scriptsize, gray] at ({\e-240},-0.14) {\e}; }
+  \fill[gray!12] (0,-0.1) rectangle (15,0.1);
+  \node[font=\scriptsize, gray, align=center] at (7.5,-0.75) {no\\data};
+  % present breakpoints, above
+  \foreach \m in {250.0,250.9,253.7,258.2,264.6,272.8,282.9,294.7,308.4,324.0,341.3,360.5,381.5,404.3}
+    { \draw[trainable, thick] ({\m-240},0.25) -- ({\m-240},0.75); }
+  \node[trainable, anchor=west, font=\footnotesize] at (182,0.5) {now};
+  % option B, below
+  \foreach \m in {255.0,259.7,265.9,273.7,283.0,293.9,306.3,320.2,335.7,352.7,371.3,391.4}
+    { \draw[physics!80!black, thick] ({\m-240},-1.25) -- ({\m-240},-1.75); }
+  \node[physics!80!black, anchor=west, font=\footnotesize] at (182,-1.5) {B};
+  \node[font=\scriptsize, gray] at (90,-0.75) {bin edges every 15 GeV; $m$ in GeV};
+\end{tikzpicture}
+\caption{Breakpoints below 420~GeV: now (top) and with option B (bottom). The first three present breakpoints lie at
+or below 255~GeV, where there are no data (grey).}
+\end{figure}
+
+\section{The new basis, precisely}
+\label{sec:basis}
+
+\begin{itemize}
+\item \textbf{Range:} $[m_{\rm lo}, m_{\rm hi}] = [255, 1455]$~GeV, the fitted bins exactly.
+\item \textbf{Breakpoints} (38, including both ends), uniform in $u = \sqrt{m - 2m_h}$, $2m_h = 250$~GeV:
+\[
+m_b = 2m_h + \big(u_{\rm lo} + b\,\Delta\big)^2,\quad b = 0,\dots,37,
+\]
+\[
+u_{\rm lo} = \sqrt{5~\text{GeV}},\qquad
+\Delta = \frac{\sqrt{1205~\text{GeV}} - \sqrt{5~\text{GeV}}}{37} = 0.8778~\text{GeV}^{1/2},
+\]
+i.e.\ 255, 259.7, 265.9, 273.7, 283.0, 293.9, \dots, 1336.2, 1394.8, 1455~GeV.
+\item \textbf{Knot vector:} clamped, as now: $t_0 = \dots = t_3 = 255$, $t_{b+3} = m_b$, $t_{40} = \dots = t_{43} = 1455$;
+44 knots, $J = 40$ cubic B-splines, $\sum_j B_j = 1$ on $[255, 1455]$, SciPy labelling $B_j = B_{j-1,3}$ unchanged.
+\item \textbf{Threshold factor:} unchanged, $a_i(m) = \phi(m)\sum_j\beta_{ij}B_j(m)$ with
+$\phi = \sqrt{1 - 4m_h^2/m^2}$. It still carries the threshold shape into the first bins, although
+$\phi(255~\text{GeV}) = 0.20$, not 0. Since $B_1(255) = 1$, $a_i(255) = \phi(255)\,\beta_{i1}$.
+\item \textbf{Prior:} unchanged in form; the walk is now anchored at $m_{\rm hi} = 1455$~GeV. The fitted $a_i(1455)$
+are a median $1.3\times10^{-3}$ of each function's maximum (at most 5.5\%), so ``level and slope $\approx0$ at the
+anchor'' still holds.
+\item \textbf{Every $B_j$ overlaps the data:} the smallest column sum of the basis integrals is 0.25 ($B_1$), against
+0 for $B_1$ and $B_2$ now.
+\item \textbf{The model is defined only on $[255, 1455]$~GeV} (zero outside). The 240--255 and 1455--1500~GeV bins can
+no longer be ``predicted''; they were not reliable (8\% high, 38\% low) and the text already restricts the model to the
+fitted range.
+\end{itemize}
+
+\section{Code}
+\label{sec:code}
+
+\subsection{\texorpdfstring{\file{dihiggs/smooth.py}}{dihiggs/smooth.py}}
+
+\begin{enumerate}
+\item \textbf{\code{SplineBasis}} gets one new argument, the origin of the square-root spacing:
+\begin{lstlisting}
+SplineBasis(n_basis=40, m_lo=255.0, m_hi=1455.0, m_origin=2*M_H, threshold=True)
+\end{lstlisting}
+Breakpoints: \code{u = np.linspace(np.sqrt(m\_lo - m\_origin), np.sqrt(m\_hi - m\_origin), n\_break)},
+\code{breaks = m\_origin + u**2}. With \code{m\_lo=250, m\_hi=1500} it reproduces the present basis exactly (checked
+in \S\ref{sec:checks}). New defaults: see D1.
+\item \textbf{A rounding fix.} $(\sqrt{1200})^2 + 255 = 1455.0000000000002 > 1455$, which makes the knot vector
+unsorted and SciPy refuses it. The end breakpoints are set to exactly \code{m\_lo} and \code{m\_hi}. (A latent bug:
+it never showed with 250/1500.)
+\item \textbf{\code{integrals}:} the substitution $m = 2m_h + v^2$, which removes the square-root behaviour of
+$\phi$, is applied to a piece only if it starts at the threshold $2m_h$ (now: if it starts at \code{m\_lo}). With
+\code{m\_lo = 255} it is not needed; the quadrature is then plain 16-point Gauss--Legendre per piece, where $\phi$ is
+smooth.
+\item \textbf{\code{state} / \code{load}:} store \code{m\_origin}; \code{load} reads it, defaulting to 250~GeV, so
+model files written before the change still load and predict exactly as before.
+\item \textbf{Comments:} the MINUIT limits are kept as a safeguard, but their comment changes: the reason given
+($B_1$, $B_2$ below the first bin) no longer holds. The header and the prior's comments say 1455 instead of 1500 and
+update the quoted numbers.
+\end{enumerate}
+
+\subsection{Callers}
+
+\begin{center}
+\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.33\textwidth}>{\raggedright\arraybackslash}p{0.61\textwidth}@{}}
+\toprule
+file & change \\
+\midrule
+\file{code/heft\_smooth.ipynb} & none in the code if D1 = (a); the markdown (range, knots, 640) and the header line
+  updated. \textbf{You rerun it}: it rewrites \file{runs/SMOOTH\_J40} (the present fit stays in git, commit
+  \code{5de7414}). \\
+\file{code/smooth\_toy.py}, \file{code/density\_toy.py} & use the new defaults; rerun (minutes) and record that they
+  pass. \\
+\file{code/density\_ablation.py} & pinned to the present basis (\code{m\_lo=250, m\_hi=1500}), because its documented
+  results were made with it (about 1 h to rerun); a comment says so. \\
+\file{docs/paper/merged\_test.py} & uses the defaults; rerun (refits on 30~GeV bins). \\
+\file{docs/paper/smooth\_common.py}, \file{figs\_appendices.py}, \file{docs/model/model\_error\_study.py} & no change
+  (they load the model file; the cache rebuilds itself); rerun to regenerate every appendix figure and number. \\
+\file{docs/paper/fig\_basis.py} (and \file{fig\_basis\_x.py}) & new range in the figure (no 1455--1500 grey band, axis
+  from 255~GeV). \\
+\file{docs/paper/first\_four.py}, \file{docs/smooth/derive\_end\_splines.py} & see D3. \\
+\file{code/heft\_density\_eval.ipynb} & no change; \textbf{you rerun it} (it compares the network with the smooth model). \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{Documents}
+\label{sec:docs}
+
+\begin{itemize}
+\item \textbf{Appendix A} (\file{appendix\_A\_smooth.tex}): the knots sentence (also fixes ``38 interior
+breakpoints'': 38 in all, 36 interior); the anchor at 1455~GeV; ``about 640'' $\to$ about 675; every number in A.5--A.7
+from the new \file{figs\_appendices.py} output; the paragraph ``The edges'' replaced by one sentence: the model is
+defined on the fitted range 255--1455~GeV only. Recompile \file{appendices\_draft.pdf}.
+\item \textbf{Appendix B}: the numbers that compare the network with the smooth model (median difference, below
+350~GeV, coefficient functions, the 240--255~GeV sentence) from the new outputs.
+\item \textbf{\file{smooth\_model\_math}}: eq.~(4) and the knots paragraph; the anchor; $\sum\gamma_i$; the MINUIT
+paragraph of \S13 (limits); the 240--255~GeV sentence; the symbols table if needed.
+\item \textbf{\file{knots\_bsplines}}: the breakpoint table, the knot vector, the table of the 40 functions; \S6
+(why clamp) still holds, with $a_i(255) = \phi(255)\beta_{i1}$; \S7--\S8 see D3.
+\item \textbf{\file{dihiggs\_model.tex}}, \file{guide.html}, figure captions: ranges and numbers.
+\item \textbf{Not changed} (records of their time): \file{smooth\_plan}, \file{matrix\_form\_plan},
+\file{bayes\_lambda\_plan}, \file{gaussian\_evidence}, \file{smooth\_results}, the density-network plans and results.
+\item \textbf{\file{HANDOFF.md}}: a new section at the end.
+\end{itemize}
+
+\section{Checks}
+\label{sec:checks}
+
+\begin{enumerate}
+\item \textbf{Backward compatibility:} \code{SplineBasis(40, m\_lo=250, m\_hi=1500)} gives the present 44 knots
+exactly; the committed \file{smooth\_model.npz} loads and predicts identically to the present code.
+\item \textbf{The new fit} reproduces the trial fit B: $\ln Z = -165041.7$, $\sum\gamma_i = 675.1$, $-2\ln\lambda$ per
+bin 1.559 / 1.100 / 1.074, $\varepsilon$ = 0.076, 0.275, 3.659\%.
+\item \textbf{Basis:} $\sum_jB_j = 1$ on $[255, 1455]$ to $10^{-15}$; every column of the basis integrals non-zero;
+the integrals agree with a fine trapezoid rule.
+\item \textbf{Toys:} \file{smooth\_toy.py} and \file{density\_toy.py} pass.
+\item \textbf{Paper numbers:} \file{figs\_appendices.py} and \file{merged\_test.py} rerun; every number quoted in the
+appendices checked against their output.
+\end{enumerate}
+
+\section{Decisions}
+\label{sec:decisions}
+
+\begin{description}[leftmargin=2.6em, style=nextline]
+\item[D1] \textbf{Defaults of \code{SplineBasis}.} (a) The new range becomes the default
+(\code{m\_lo=255, m\_hi=1455, m\_origin=250}), so \code{SplineBasis(40)} is the production basis and the notebook's code
+does not change; or (b) the defaults stay and the notebook passes the new range. \emph{Recommended: (a).}
+\item[D2] \textbf{Number of basis functions.} Keep $J = 40$, or first scan the evidence over $J \in \{36, 38, 40, 42,
+44\}$ on the new range (five fits, about 25 minutes in the cloud) and keep 40 unless another value is clearly preferred.
+The gain of option B came partly from more breakpoints where the data are, so the evidence may now prefer a different
+$J$. \emph{Recommended: the scan, for information.}
+\item[D3] \textbf{The exact forms in the knots note} (\S7--\S8 of \file{knots\_bsplines}). With the present basis the
+breakpoints are $s = b^2$ in $s = (m - 2m_h)/\delta$, so $B_1,\dots,B_4$ have rational coefficients. With option B
+they are $s = (s_0 + b)^2$ with $s_0 = \sqrt5/\Delta = 2.547$, irrational, so the exact rationals are lost. Either
+(a) give $B_1$--$B_4$ (and the mirrored end functions) with decimal coefficients from SymPy, checked against SciPy,
+or (b) keep \S8 as an illustration in the old frame with a note that the production basis differs.
+\emph{Recommended: (a)}, so the note describes the model actually used.
+\item[D4] \textbf{Order of work.} Code and checks first (Claude); then you rerun \file{heft\_smooth.ipynb} (and
+\file{heft\_density\_eval.ipynb}); then figures, appendices and notes from the new model file.
+\end{description}
+
+\section*{Decisions taken (December 14)}
+D1: yes. D3: decimal coefficients. D4: agreed. D2: the evidence was scanned over $J = 36,\dots,44$ for both spacings
+(\file{Claude outputs/spline\_range\_2026-12-14/J\_scan\_summary.txt}). It is not smooth in $J$: it depends mostly on where
+the breakpoints fall around $2m_t\approx345$~GeV (high when there are breakpoints near 334 and 353~GeV, low when one
+lies within 3~GeV of 345). The best of the ten was option~A with $J = 38$, $\ln Z = -164936.6$ (+171.5 over the
+present model); \textbf{adopted: option A, $J = 38$}, i.e.\ breakpoints uniform in $\sqrt{m - 255~\text{GeV}}$, no
+\code{m\_origin} argument. Its numbers: $\sum\gamma_i = 627.0$ of 874; $-2\ln\lambda$ per bin 1.559 / 1.100 / 1.075;
+$\varepsilon$ = 0.073, 0.283, 2.941\%; pull s.d. 1.006. The run folder becomes \file{runs/SMOOTH\_J38}.
+\end{document}

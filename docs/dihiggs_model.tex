@@ -66,7 +66,7 @@
 and its systematic uncertainty}
 \author{P.~Bhat (Fermilab), N.~De~Filippis (Politecnico di Bari),\\
 K.F.~Johnson, H.B.~Prosper, R.~Starnes (Florida State University)}
-\date{November 2026}
+\date{November 2026; updated December 14, 2026 (splines on 255--1455~GeV, $J = 38$)}
 
 \begin{document}
 \maketitle
@@ -92,23 +92,23 @@ the 23-term form that the theory says they must have
 \begin{enumerate}
   \item \textbf{The model.} $\displaystyle \frac{d\sigma}{d\mhh}(m;\theta) =
     \sum_{i=1}^{23} C_i(\theta)\,a_i(m)$, where the $C_i(\theta)$ are the 23 known HEFT
-    monomials and $a_i(m) = \phi(m)\sum_{j=1}^{40}\beta_{ij}B_j(m)$, with $B_j$ cubic
-    B-splines and $\phi$ the two-body threshold factor. The 920 coefficients $\beta_{ij}$ are
+    monomials and $a_i(m) = \phi(m)\sum_{j=1}^{38}\beta_{ij}B_j(m)$, with $B_j$ cubic
+    B-splines and $\phi$ the two-body threshold factor. The 874 coefficients $\beta_{ij}$ are
     fitted to the \emph{bin integrals} of 3,989 POWHEG spectra by Poisson maximum likelihood,
     with a smoothness prior whose strengths are set by the evidence.
   \item \textbf{Three uncertainties} enter any comparison with POWHEG: the Poisson noise of
     the POWHEG sample (statistical, $\approx$ 1,000 events per bin near threshold); the fit
-    uncertainty of the model (statistical, a median 2.9\% of the noise); and the
+    uncertainty of the model (statistical, a median 2.8\% of the noise); and the
     \textbf{model-error term} (systematic).
   \item \textbf{The systematic.} POWHEG departs from the 23-term form smoothly in $\mhh$, and
     most where the 23 terms cancel. We model the departure as a relative error $\varepsilon(m)$
     on each term, giving a standard deviation $\delta = \varepsilon(m)\sum_i|C_i(\theta)A_i|$
-    per bin. $\varepsilon$ is measured on data not used in the fit: 0.08\% at threshold,
-    0.28\% at 600~GeV, 3.7\% at 1.45~TeV (three parameters in all).
+    per bin. $\varepsilon$ is measured on data not used in the fit: 0.07\% at threshold,
+    0.28\% at 600~GeV, 2.9\% at 1.45~TeV (three parameters in all).
   \item \textbf{Validation} on 1,000 independent spectra. The accuracy equals that of the
     best possible model of the 23-term form (likelihood-ratio statistic $-2\ln\lambda$ per bin
-    1.567 below and 1.100 above 555~GeV). With the systematic included, the pulls have
-    standard deviation 1.004 and are calibrated at every degree of cancellation.
+    1.559 below and 1.100 above 555~GeV). With the systematic included, the pulls have
+    standard deviation 1.006 and are calibrated at every degree of cancellation.
 \end{enumerate}
 \end{keyidea}
 
@@ -395,7 +395,7 @@ statistical and systematic uncertainty in \cref{sec:systematic} possible.
 
 \subsection{Smooth coefficient functions}
 
-Each coefficient function is a sum of $J = 40$ cubic B-splines times a threshold factor:
+Each coefficient function is a sum of $J = 38$ cubic B-splines times a threshold factor:
 \begin{equation}
   a_i(m) = \phi(m)\sum_{j=1}^{J}\beta_{ij}\,B_j(m), \qquad
   \phi(m) = \sqrt{1 - \frac{4m_h^2}{m^2}}, \quad m_h = 125~\text{GeV}.
@@ -412,17 +412,19 @@ statistics~\cite{deboor,eilers}.
 \end{aside}
 
 \paragraph{Knots.} The functions change fastest just above threshold and slowly above
-600~GeV. The 38 breakpoints are therefore spaced uniformly in $\sqrt{m - 250~\text{GeV}}$
-between 250 and 1500~GeV, which makes them dense just above threshold (\cref{fig:basis}). The
-knot vector is \emph{clamped}: each end point is repeated three more times. As a result the
-40 basis functions sum to one everywhere on $[250, 1500]$~GeV, and only $B_1$ is non-zero at
-250~GeV.
+600~GeV. The splines are defined on the fitted range, 255--1455~GeV, and the 36 breakpoints are
+spaced uniformly in $\sqrt{m - 255~\text{GeV}}$, which makes them dense at the lowest masses
+(\cref{fig:basis}). The knot vector is \emph{clamped}: each end point is repeated three more times.
+As a result the 38 basis functions sum to one everywhere on $[255, 1455]$~GeV, and only $B_1$ is
+non-zero at 255~GeV. $J = 38$ was chosen by the evidence among $J = 36,\dots,44$
+(\file{docs/smooth/range\_plan.pdf}). (Before December 14 the splines were defined on 250--1500~GeV
+with $J = 40$.)
 
 \paragraph{Threshold factor.} At $\mhh = 2m_h$ the two-body phase space vanishes like the Higgs
 velocity in the $hh$ rest frame, $\phi = \sqrt{1-4m_h^2/m^2}$, and so does $d\sigma/d\mhh$.
-Building $\phi$ in leaves the splines only the smooth remainder to describe. Within
-255--1455~GeV the factor hardly changes the fit. Below 255~GeV it is decisive: predicting the
-unused 240--255~GeV bin, the model with $\phi$ is 8\% high, the model without it 49\% high.
+Building $\phi$ in leaves the splines only the smooth remainder to describe. At the lower end of
+the splines $\phi(255~\text{GeV}) = 0.20$. The model is defined only on 255--1455~GeV (zero
+outside).
 
 \begin{figure}[!htb]
 \centering
@@ -445,7 +447,7 @@ $k = [e_k, e_{k+1}]$ of a spectrum at $\theta$ is therefore the integral of
 \end{equation}
 The numbers $I_{jk}$ depend only on the knots and the binning. They are computed once by
 16-point Gauss--Legendre quadrature in each bin (\code{SplineBasis.integrals}). The prediction
-is \emph{linear} in the $23J = 920$ coefficients $\beta_{ij}$. Everything that follows (an
+is \emph{linear} in the $23J = 874$ coefficients $\beta_{ij}$. Everything that follows (an
 exact posterior, exact predictions for any binning, an exact evidence) rests on this
 linearity.
 
@@ -462,15 +464,15 @@ benchmark. It reappears in \cref{sec:systematic} as the key piece of evidence.
 \toprule
 quantity & number & determined by\\
 \midrule
-spline coefficients $\beta_{ij}$ & 920 & the fit (\cref{sec:fit})\\
+spline coefficients $\beta_{ij}$ & 874 & the fit (\cref{sec:fit})\\
 smoothness strengths $\lambda_i$ & 23 & the evidence\\
 model-error coefficient $\varepsilon(m)$ & 3 & the quick-test rows (\cref{sec:eps})\\
 \midrule
-total & 946 & \\
+total & 900 & \\
 \bottomrule
 \end{tabular}
 \end{center}
-The data determine about 640 of the 920 linear combinations of the $\beta_{ij}$ (the
+The data determine about 630 of the 874 linear combinations of the $\beta_{ij}$ (the
 ``number of well-determined parameters'' $\gamma$~\cite{mackay}). The rest are fixed by the
 smoothness prior. For comparison, \code{HEFTNet} has 3,944 parameters and the free fit 1,840.
 
@@ -510,14 +512,14 @@ For each function $i$, a Gaussian prior on the second differences of its coeffic
 \end{equation}
 This is the discrete analogue of a penalty on the curvature $\int (a_i'')^2\,dm$: the
 coefficients perform a random walk whose changes of slope have variance $1/\lambda_i$. The two
-terms with $j > J$ anchor the walk at 1500~GeV, where they set each function's level and slope
+terms with $j > J$ anchor the walk at 1455~GeV, where they set each function's level and slope
 to zero within the same $1/\sqrt{\lambda_i}$. This makes the prior proper, and it is what the
-physics leads one to expect: the gluon luminosity falls so steeply that at 1500~GeV the cross
+physics leads one to expect: the gluon luminosity falls so steeply that at 1455~GeV the cross
 section and each of its terms are close to zero on their own scale (the SM $d\sigma/dm_{hh}$ at
 1455~GeV is $5\times10^{-4}$ of its peak). At threshold, by contrast, the coefficients are
-largest (\file{docs/smooth/gaussian_evidence.pdf}). The 23 strengths $\lambda_i$, one per function because the functions
+largest (\file{docs/smooth/smooth_model_math.pdf}). The 23 strengths $\lambda_i$, one per function because the functions
 differ by orders of magnitude in size, are chosen by maximising the evidence
-$p(\boldsymbol t\mid\boldsymbol\lambda)$ with MacKay's fixed-point updates~\cite{mackay}.
+$p(\boldsymbol t\mid\boldsymbol\lambda)$~\cite{mackay}, numerically with MINUIT (iminuit).
 Because the model is linear, the evidence is available in closed form.
 
 \subsection{The exact posterior}
@@ -531,14 +533,14 @@ where each row of $\Phi$ is $\bC(\theta_s)\otimes\boldsymbol I_k$ (\cref{eq:line
 $W = \mathrm{diag}(1/\snoise^2)$, and $\Lambda$ is the prior precision. The factorisation into
 monomials and bins makes $\Phi^{\mathsf T}W\Phi = \sum_{k=1}^{80} S_k\otimes\boldsymbol
 I_k\boldsymbol I_k^{\mathsf T}$, with $S_k = \sum_s w_{sk}\bC_s\bC_s^{\mathsf T}$ a $23\times23$
-matrix, so the whole fit takes about a minute on a laptop CPU.
+matrix, so the whole fit takes a few minutes on a laptop CPU.
 
 \paragraph{Predictions.} For any $\theta$ and any interval, the prediction is
 $\boldsymbol g^{\mathsf T}\hat\bbeta$ and its \emph{fit variance} is
 $\sfit^2 = \boldsymbol g^{\mathsf T}H^{-1}\boldsymbol g$, with $\boldsymbol g = \bC(\theta)\otimes
 \int\phi\boldsymbol B\,dm$ over that interval. Correlations between bins, between values of
 $\theta$, and between the $a_i$ come out automatically. The fit uncertainty is small, a median
-2.9\% of the Poisson noise of a POWHEG bin: the 3,989 training spectra determine the 23
+2.8\% of the Poisson noise of a POWHEG bin: the 3,989 training spectra determine the 23
 functions very well. This is \emph{not} the dominant uncertainty, as the next section shows.
 
 % ===========================================================================
@@ -563,7 +565,7 @@ Poisson noise, $\snoise$ & statistical & finite number of events in the POWHEG s
 fit uncertainty, $\sfit$ & statistical & finite number of training spectra; the posterior
   width $H^{-1}$ & 0.03\\
 model-error term, $\delta$ & systematic & POWHEG does not exactly obey the 23-term form of
-  \cref{eq:factorised} & 0.17 below and 0.16 above 555~GeV; up to 1 where the 23 terms
+  \cref{eq:factorised} & 0.17 below and 0.15 above 555~GeV; up to 1 where the 23 terms
   cancel\\
 \bottomrule
 \end{tabular}
@@ -601,7 +603,7 @@ an observed count $n$ is the likelihood-ratio statistic
 \end{equation}
 For a correct prediction it follows, asymptotically, a $\chi^2$ distribution with one degree
 of freedom (Wilks). No parameter is fitted to the test spectra, so its mean per bin should be 1.
-On the 1,000 test spectra it is 1.567 between 255 and 555~GeV and 1.100 above, for the smooth
+On the 1,000 test spectra it is 1.559 between 255 and 555~GeV and 1.100 above, for the smooth
 model. For the \emph{free fit} (23 independent numbers per bin, the best that any model of the
 form \cref{eq:factorised} can do) it is 1.559 and 1.105. For the network ensemble it is 1.561
 and 1.121 (\cref{tab:accuracy}). Three very different models reach the same floor. The excess
@@ -636,7 +638,7 @@ cancellation fifth & 1 (strongest) & 2 & 3 & 4 & 5 (weakest)\\
 range of $R$ & 0.002--0.12 & 0.12--0.23 & 0.23--0.42 & 0.42--0.73 & 0.73--1.00\\
 \midrule
 $\langle z^2\rangle$, noise and fit only & 1.70 & 1.10 & 1.07 & 1.06 & 1.01\\
-neighbour correlation, 255--555 GeV & 0.60 & 0.14 & 0.08 & 0.04 & 0.01\\
+neighbour correlation, 255--555 GeV & 0.61 & 0.15 & 0.09 & 0.04 & 0.01\\
 neighbour correlation, $>555$ GeV & 0.23 & 0.04 & 0.04 & 0.01 & $-0.01$\\
 \bottomrule
 \end{tabular}
@@ -648,7 +650,7 @@ $\langle z^2\rangle = 1$ and no correlation between bins.}
 \end{table}
 
 \paragraph{It is smooth in $\mhh$.} Poisson noise is independent from bin to bin. The residuals
-are not: in the most cancelling fifth, neighbouring bins below 555~GeV are correlated by 0.60
+are not: in the most cancelling fifth, neighbouring bins below 555~GeV are correlated by 0.61
 (\cref{tab:cancel}), and the correlation extends over 5--8 bins. POWHEG departs from the
 23-term form by a \emph{smooth}, spectrum-dependent amount. \Cref{fig:spectra_dz} shows three
 typical cases. With little cancellation POWHEG and the model agree to within Poisson noise. With
@@ -751,8 +753,8 @@ rows:
 \end{equation}
 These three numbers are the systematic's only parameters. They are stored with the model
 (\code{eps\_poly} in \file{smooth_model.npz}) and evaluated by \code{SmoothHEFT.epsilon(m)}.
-\Cref{fig:model_error}a shows the result: $\varepsilon = 0.077\%$ at 262~GeV, 0.28\% at
-600~GeV and 3.7\% at 1.45~TeV. Near threshold, where the spectra are largest, the 23
+\Cref{fig:model_error}a shows the result: $\varepsilon = 0.073\%$ at 262~GeV, 0.28\% at
+600~GeV and 2.9\% at 1.45~TeV. Near threshold, where the spectra are largest, the 23
 components of POWHEG are consistent with one another to about one part in a thousand. That is
 a plausible size for the numerical precision of an NLO calculation.
 
@@ -784,10 +786,10 @@ an independent check (\cref{tab:calib}, \cref{fig:model_error}b,c).
  & \multicolumn{3}{c}{s.d.\ of the pull} & & $\langle z^2\rangle$ by cancellation fifth\\
 systematic & all & 255--555 & $>555$ GeV & $|z|<2$ & (1 = strongest \dots\ 5)\\
 \midrule
-none & 1.090 & 1.218 & 1.043 & 93.9\% & 1.70, 1.10, 1.07, 1.06, 1.01\\
-$a(m)\,\snoise^2$ & 1.018 & 1.049 & 1.008 & 95.3\% & 1.45, 0.96, 0.94, 0.94, 0.90\\
-\textbf{$\varepsilon\sum_i|C_iA_i|$ (adopted)} & \textbf{1.004} & \textbf{1.011} & \textbf{1.001} & \textbf{95.4\%} & \textbf{0.97, 0.98, 1.04, 1.04, 1.00}\\
-$\varepsilon\,[\sum_i(C_iA_i)^2]^{1/2}$ & 1.005 & 1.011 & 1.003 & 95.4\% & 1.01, 0.97, 1.03, 1.04, 1.00\\
+none & 1.089 & 1.216 & 1.043 & 93.9\% & 1.70, 1.10, 1.07, 1.06, 1.01\\
+$a(m)\,\snoise^2$ & 1.021 & 1.050 & 1.010 & 95.3\% & 1.46, 0.97, 0.94, 0.94, 0.90\\
+\textbf{$\varepsilon\sum_i|C_iA_i|$ (adopted)} & \textbf{1.006} & \textbf{1.011} & \textbf{1.004} & \textbf{95.4\%} & \textbf{0.99, 0.99, 1.04, 1.04, 1.00}\\
+$\varepsilon\,[\sum_i(C_iA_i)^2]^{1/2}$ & 1.007 & 1.010 & 1.006 & 95.3\% & 1.03, 0.98, 1.03, 1.04, 1.00\\
 \bottomrule
 \end{tabular}
 \caption{Calibration of the smooth model on the 1,000 test spectra, for four treatments of the
@@ -799,13 +801,13 @@ systematic, each determined on the quick-test rows. For a standard normal, $|z|<
 \begin{itemize}
   \item With the model-error term the pulls have unit width overall, below and above 555~GeV,
     and in every fifth of cancellation. The most cancelling test spectrum goes from
-    $\langle z^2\rangle = 33.7$ to 1.9.
+    $\langle z^2\rangle = 34.1$ to 2.0.
   \item On average the systematic is modest. It enlarges the total width by a median factor of
-    only 1.014 over the noise (1.083 in the most cancelling fifth). The relative systematic on
+    only 1.012 over the noise (1.072 in the most cancelling fifth). The relative systematic on
     the cross section of a bin, $\delta/|f|$, has a median of 0.5\% below 555~GeV and 1.5\%
     overall, but reaches 20\% or more in the 1\% of bins with the strongest cancellation.
-  \item The two lowest bins (255--285~GeV) remain slightly under-covered (pull s.d.\ 1.11 and
-    1.15, \cref{fig:model_error}b). The spectra rise steeply there, and finer knots at threshold
+  \item The three lowest bins (255--300~GeV) remain slightly under-covered (pull s.d.\ 1.12,
+    1.16 and 1.12, \cref{fig:model_error}b). The spectra rise steeply there, and finer knots at threshold
     may help.
 \end{itemize}
 
@@ -823,7 +825,7 @@ $\big(\sum_k\delta_k^2\big)^{1/2}$, and fully correlated bins, $\sum_k\delta_k$.
 255--1455~GeV:
 \begin{equation}
   \sigma_{\text{SM}} = 28.11~\text{fb}, \qquad \sfit = 0.006~\text{fb}, \qquad
-  0.031~\text{fb} \le \delta \le 0.17~\text{fb} .
+  0.031~\text{fb} \le \delta \le 0.165~\text{fb} .
 \end{equation}
 The systematic exceeds the fit uncertainty by a factor of 5 to 30. It is still small (at most
 0.6\%), because the SM spectrum is only moderately cancelling overall ($R = 0.25$). Locally,
@@ -854,12 +856,12 @@ function describing the simulator's own inadequacy.
     itself would be incomplete for these samples. A diagnostic: such a departure would vary
     smoothly with $\theta$, so the residual shapes of test spectra close together in $\theta$
     would be similar. Run-to-run numerical errors would make them unrelated.
-  \item \textbf{The rise at high mass.} $\varepsilon$ grows to 3.7\% at 1.45~TeV, where the bins
+  \item \textbf{The rise at high mass.} $\varepsilon$ grows to 2.9\% at 1.45~TeV, where the bins
     hold about 20 events. Whether this reflects the generator's precision at high mass, the
     overflow above 1500~GeV, or the limits of measuring $\varepsilon$ from so few events is
     open. It matters little for the cross section, which is small there.
   \item \textbf{Its effect on the $a_i$.} Refitting with $\delta^2$ added to the variances
-    (``second pass'') leaves the calibration unchanged (pull s.d.\ 1.003) but fits the
+    (``second pass''; checked with the splines on 250--1500~GeV) leaves the calibration unchanged (pull s.d.\ 1.003) but fits the
     cancelling spectra less closely ($-2\ln\lambda$ near threshold 1.87 against 1.57). Since
     the purpose of the model is to reproduce POWHEG, the first pass is the primary model. The
     difference between the passes measures how much the individual $a_i$ depend on the
@@ -882,7 +884,7 @@ function describing the simulator's own inadequacy.
  & \multicolumn{2}{c}{mean $-2\ln\lambda$ per bin} & median & parameters\\
 model & 255--555 GeV & $>555$ GeV & per spectrum & \\
 \midrule
-\textbf{smooth model} & \textbf{1.567} & \textbf{1.100} & \textbf{1.078} & 946\\
+\textbf{smooth model} & \textbf{1.559} & \textbf{1.100} & \textbf{1.075} & 900\\
 free fit per bin (benchmark) & 1.559 & 1.105 & 1.075 & 1,840\\
 network ensemble (cross-check) & 1.561 & 1.121 & 1.085 & $20\times3{,}944$\\
 \bottomrule
@@ -904,16 +906,14 @@ noise only. The common excess below 555~GeV is the systematic of \cref{sec:syste
   \item \textbf{Between bin centres.} The model is a density, defined at every $m$. The networks,
     by contrast, are constrained only at the bin centres, and below 400~GeV their spread between
     the centres is 20--90 times larger than at them (\file{docs/paper/fig_interpolation.pdf}).
-  \item \textbf{Sensitivity.} $J = 30$, 40 and 60 give the same accuracy and calibration to within
-    0.01; the evidence prefers $J = 40$.
-  \item \textbf{Range.} Predicting the unused bins, 240--255~GeV comes out 8\% high, while
-    1455--1500~GeV is unreliable (38\% low: the functions there are set mainly by the prior, which takes
-    them towards zero at 1500~GeV). \textbf{Use the
-    model on 250--1455~GeV only.}
+  \item \textbf{Sensitivity.} $J = 36$ to 44 give the same accuracy and calibration to within
+    0.01; the evidence prefers $J = 38$. It depends mostly on where the breakpoints fall around
+    $2m_t\approx345$~GeV.
+  \item \textbf{Range.} The model is defined on the fitted range, 255--1455~GeV, only.
   \item \textbf{The coefficient functions} (\cref{fig:coefficients}) are smooth, with exact
     bands, and agree with the networks except for the least constrained ones. $a_{16}$--$a_{20}$,
     whose monomials are small or nearly degenerate over the sampled $\theta$, are determined to
-    20--75\%. Their uncertainty is large but exact, and it propagates correctly into every
+    20--70\%. Their uncertainty is large but exact, and it propagates correctly into every
     prediction.
 \end{itemize}
 
@@ -934,15 +934,15 @@ determined.}
 \section{Using the model}
 \label{sec:using}
 
-The fitted model is a single file, \file{code/runs/SMOOTH_J40/smooth_model.npz} (about 7~MB:
+The fitted model is a single file, \file{code/runs/SMOOTH_J38/smooth_model.npz} (about 6~MB:
 the breakpoints, $\hat\bbeta$, $H$, the $\lambda_i$ and the three numbers of $\varepsilon$). It is
-written by \file{code/heft_smooth.ipynb} ($\approx$ 75~s on a laptop CPU). Using it needs only
+written by \file{code/heft_smooth.ipynb} ($\approx$ 4~minutes on a laptop CPU). Using it needs only
 NumPy and SciPy, not PyTorch:
 \begin{lstlisting}
 import numpy as np
 from dihiggs.smooth import SmoothHEFT, heft_monomials
 
-model = SmoothHEFT.load('runs/SMOOTH_J40/smooth_model.npz')
+model = SmoothHEFT.load('runs/SMOOTH_J38/smooth_model.npz')
 
 theta = [[1.0, 1.0, 0.0, 0.0, 0.0],      # (klambda, ct, ctt, cggh, cgghh): the SM
          [2.0, 1.0, 0.0, 0.0, 0.0]]      # one row per HEFT point
@@ -969,7 +969,7 @@ C = heft_monomials(theta)                             # the 23 monomials C_i(the
 \code{spectrum} evaluates $\varepsilon$ at the centre of each bin. That is right for bins of
 15~GeV or narrower. For a wide bin it is not: one bin from 255 to 1455~GeV gives the SM
 $28.11\pm0.73$~fb, because $\varepsilon(855~\text{GeV}) = 0.65\%$ is applied to terms that come
-mostly from near threshold, where $\varepsilon$ is up to eight times smaller. For wide intervals, sum
+mostly from near threshold, where $\varepsilon$ is up to nine times smaller. For wide intervals, sum
 15~GeV bins and combine the $\delta_k$ with the limits of \cref{sec:using_syst} (here
 0.03--0.17~fb).
 \end{watch}
@@ -1090,7 +1090,7 @@ Blue boxes are learned; the green box is fixed by physics.}
     integrals, rather than adding per-bin uncertainties.
   \item \textbf{Reproducibility.} There is no training: the same data give the same model to
     machine precision, and the paper figures are regenerated from
-    \file{runs/SMOOTH_J40/smooth_model.npz} by the scripts in \file{docs/paper/} (shared code in
+    \file{runs/SMOOTH_J38/smooth_model.npz} by the scripts in \file{docs/paper/} (shared code in
     \file{smooth_common.py}).
 \end{itemize}
 

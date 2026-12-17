@@ -24,6 +24,10 @@
 #
 # P. Bhat, N. De Filippis, K.F. Johnson, H.B. Prosper, R. Starnes
 # Created: Sat Oct 31 2026
+# Updated: Thu Dec 17 2026 HBP: argument penalty='relative' | 'quadratic': the
+#          smoothness penalty is either the relative curvature (as before) or
+#          the smooth model's prior (HEFTDensity.quadratic_penalty), divided by
+#          the number of training rows (docs/density/curvature_Q_plan.pdf)
 # ----------------------------------------------------------------------------
 import os, math, time
 import numpy as np
@@ -154,6 +158,32 @@ def _variance(f, var, unit, variance_from):
     return (torch.clamp(f.detach(), min=0.0) + unit) * unit
 
 
+def _smoothness(model, curvature, penalty, n_train):
+    '''
+    The smoothness penalty added to the loss (a tensor), or None if there is
+    none. curvature is the strength: a number, or (for 'quadratic') 23
+    numbers, one per function.
+
+    penalty = 'relative'  : curvature * model.curvature_penalty(), the mean
+                            relative curvature of the functions (as before
+                            Dec 17 2026; one number).
+    penalty = 'quadratic' : model.quadratic_penalty(curvature) / n_train, the
+                            smooth model's prior (1/2) sum_i lam_i Pi_i. The
+                            data loss is a MEAN over the n_train training
+                            rows, i.e. about chi^2 / (2 n_train), so dividing
+                            by n_train makes lam_i the smooth model's lam_i.
+    '''
+    lam = np.atleast_1d(np.asarray(curvature, dtype=np.float64))
+    if not np.any(lam):
+        return None
+    if penalty == 'relative':
+        assert lam.size == 1, 'the relative penalty takes one strength'
+        return float(lam[0]) * model.curvature_penalty()
+    if penalty == 'quadratic':
+        return model.quadratic_penalty(lam if lam.size > 1 else float(lam[0])) / n_train
+    raise ValueError(f"penalty must be 'relative' or 'quadratic', not {penalty!r}")
+
+
 def _average_loss(model, loss_fn, X, T, V, U, variance_from, chunk_size,
                   with_grad):
     '''
@@ -180,7 +210,8 @@ def _average_loss(model, loss_fn, X, T, V, U, variance_from, chunk_size,
 def finetune(model, X, T, V, U, Xv, Tv, Vv, Uv, loss_fn,
              steps=5000, lr=1e-4, n_lr_steps=4, gamma=0.5,
              variance_from='data', chunk_size=65536, val_every=50,
-             paramsfile=None, lossfile=None, print_every=500, curvature=0.0):
+             paramsfile=None, lossfile=None, print_every=500, curvature=0.0,
+             penalty='relative'):
     '''
     Stage 2 of the training: fine-tune a trained model with full-batch Adam.
 
@@ -205,21 +236,28 @@ def finetune(model, X, T, V, U, Xv, Tv, Vv, Uv, loss_fn,
     paramsfile     : where to save the parameters with the lowest validation
                      loss (model.save); they are reloaded at the end.
     lossfile       : csv file for the loss history.
-    curvature      : strength lambda of the smoothness penalty
-                     lambda * model.curvature_penalty() (HEFTDensity only),
-                     added to the training AND the validation loss, so that
-                     the parameters kept are the best for the penalised loss.
+    curvature      : strength lambda of the smoothness penalty (HEFTDensity
+                     only); 0 for none. A number, or for penalty='quadratic'
+                     also 23 numbers, one per function.
+    penalty        : 'relative' (lambda * model.curvature_penalty()) or
+                     'quadratic' (the smooth model's prior,
+                     model.quadratic_penalty(lambda) / number of training
+                     rows); see _smoothness. The penalty is added to the
+                     training AND the validation loss, so that the
+                     parameters kept are the best for the penalised loss.
 
     Returns a dictionary of numpy arrays: step, train, val, best, lr.
     '''
     assert variance_from in ('data', 'model'), variance_from
     optimizer = torch.optim.Adam(model.parameters(), lr=lr)
 
-    def penalty(with_grad):
+    n_train = len(X)
+
+    def smoothness(with_grad):
         # the smoothness penalty, once per step (it does not depend on the rows)
-        if not curvature:
+        pen = _smoothness(model, curvature, penalty, n_train)
+        if pen is None:
             return 0.0
-        pen = curvature * model.curvature_penalty()
         if with_grad:
             pen.backward()
         return float(pen.detach())
@@ -235,7 +273,7 @@ def finetune(model, X, T, V, U, Xv, Tv, Vv, Uv, loss_fn,
         model.eval()
         with torch.no_grad():
             return _average_loss(model, loss_fn, Xv, Tv, Vv, Uv,
-                                 variance_from, chunk_size, with_grad=False) + penalty(False)
+                                 variance_from, chunk_size, with_grad=False) + smoothness(False)
 
     best = validation_loss()        # the starting model is the first "best"
     if paramsfile is not None:
@@ -245,7 +283,7 @@ def finetune(model, X, T, V, U, Xv, Tv, Vv, Uv, loss_fn,
         model.train()
         optimizer.zero_grad()       # forget the previous gradients
         train = _average_loss(model, loss_fn, X, T, V, U, variance_from,
-                              chunk_size, with_grad=True) + penalty(True)
+                              chunk_size, with_grad=True) + smoothness(True)
         if not math.isfinite(train):
             print(f'\nstep {step}: the training loss is not finite; '
                   'stopping and keeping the best parameters so far')
@@ -287,7 +325,8 @@ def finetune(model, X, T, V, U, Xv, Tv, Vv, Uv, loss_fn,
 def finetune_lbfgs(model, X, T, V, U, Xv, Tv, Vv, Uv, loss_fn,
                    blocks=30, iters_per_block=50, history_size=50,
                    variance_from='model', tol=1e-7,
-                   paramsfile=None, lossfile=None, verbose=True, curvature=0.0):
+                   paramsfile=None, lossfile=None, verbose=True, curvature=0.0,
+                   penalty='relative'):
     '''
     Stage 2 of the training with L-BFGS, a quasi-Newton method: from the
     gradients of the last history_size steps it builds an approximation to
@@ -310,7 +349,7 @@ def finetune_lbfgs(model, X, T, V, U, Xv, Tv, Vv, Uv, loss_fn,
     each block the validation loss is computed and the best parameters kept.
     Stops when the training loss changes by less than tol (relative).
 
-    Arguments as for finetune (including curvature); blocks, iters_per_block
+    Arguments as for finetune (including curvature and penalty); blocks, iters_per_block
     and history_size control L-BFGS. Returns a dictionary of numpy arrays: step (block),
     train, val, best.
     '''
@@ -327,8 +366,9 @@ def finetune_lbfgs(model, X, T, V, U, Xv, Tv, Vv, Uv, loss_fn,
         f = model(Xa).view(-1)
         v = _variance(f, Va, Ua, variance_from) if var is None else var
         loss = loss_fn(f, Ta, v)
-        if curvature:
-            loss = loss + curvature * model.curvature_penalty()
+        pen = _smoothness(model, curvature, penalty, len(X))
+        if pen is not None:
+            loss = loss + pen
         return loss
 
     def validation_loss():

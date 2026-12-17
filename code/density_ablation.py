@@ -52,7 +52,9 @@ on_centre = np.isin(grid, centres)
 # ----------------------------------------------------------------------------
 rng = np.random.default_rng(7)
 if TOY == 'simple':
-    basis = SplineBasis(30, threshold=True); phi = basis.phi
+    # the basis used for the documented results (before Dec 14 2026 the
+    # default): 250-1500 GeV; the defaults are now 255-1455 GeV, J = 38
+    basis = SplineBasis(30, m_lo=250.0, m_hi=1500.0, threshold=True); phi = basis.phi
     def true_a(m):
         u = (m - 250.0) / 100.0
         return np.column_stack([phi(m) * np.exp(-u / 2.5),

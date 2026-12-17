@@ -33,20 +33,29 @@
 # The prior on each function's coefficients is a random walk in j: the
 # second differences beta_ij - 2 beta_i,j-1 + beta_i,j-2 are independent
 # Gaussians of variance 1/lam_i (a penalty on the curvature). The walk is
-# anchored at the high-mass end, m = 1500 GeV, where the cross section has
+# anchored at the high-mass end, m = 1455 GeV, where the cross section has
 # fallen by orders of magnitude: there the level and the slope of each
 # function are taken to be zero within the same 1/sqrt(lam_i) (see
 # SmoothHEFT.__init__). This makes the prior proper with no other term.
 #
-# The data are given as tables too: T [S, K] the cross sections, their
+# The data are given as tables too: the POWHEG cross sections sigma_sk
+# (in the code the array T [S, K]; the matrix sigma in the notes), their
 # variances [S, K], and a table `use` [S, K] of True/False saying which
-# cells enter the fit (False cells get weight zero).
+# cells enter the fit (False cells get weight zero). (The letter t is kept
+# for the knots of the B-splines.)
+#
+# The smoothness strengths lam_i are chosen by maximising the evidence
+# p(sigma | Lambda), the probability of the data given the strengths with
+# beta integrated out (exactly, since everything is Gaussian), with MINUIT
+# (iminuit); MacKay's fixed-point update is kept as a cross-check
+# (SmoothHEFT.maximise_evidence). beta_hat is then the posterior mean at the
+# best-fit lam_i.
 #
 # Classes
 #   SplineBasis   the B-splines times the threshold factor; their values at
 #                 any m and their integrals over any bins
-#   SmoothHEFT    the model: fit (with the smoothness chosen by the
-#                 evidence), predictions with uncertainties for any binning,
+#   SmoothHEFT    the model: the evidence maximisation, the fit,
+#                 predictions with uncertainties for any binning,
 #                 the density and the coefficient functions at any m
 #
 # The parameters are stored in ONE vector beta of length 23*J, ordered
@@ -58,6 +67,11 @@
 # Created: Sat Oct 31 2026
 # Updated: Tue Dec 08 2026 HBP: data as spectra x bins tables; simpler code;
 #          the walk anchored at 1500 GeV replaces the ridge term
+# Updated: Sun Dec 13 2026 HBP: the evidence is maximised by its own method,
+#          with iminuit (MacKay's update kept as an option); notation sigma_sk
+# Updated: Mon Dec 14 2026 HBP: the splines are defined on the fitted range,
+#          255-1455 GeV, breakpoints uniform in sqrt(m - 255 GeV), J = 38
+#          (chosen by the evidence); before: 250-1500 GeV, J = 40
 # ----------------------------------------------------------------------------
 import numpy as np
 from scipy.interpolate import BSpline
@@ -70,9 +84,13 @@ M_H = 125.0            # Higgs boson mass in GeV; the threshold is 2 M_H
 class SplineBasis:
     '''
     J cubic B-splines on [m_lo, m_hi] (GeV), with breakpoints spaced
-    uniformly in u = sqrt(m - m_lo), i.e. denser just above threshold, times
-    an optional threshold factor phi(m) = sqrt(1 - 4 M_H^2 / m^2), which
+    uniformly in u = sqrt(m - m_lo), i.e. denser at the low end, times an
+    optional threshold factor phi(m) = sqrt(1 - 4 M_H^2 / m^2), which
     vanishes at m = 2 M_H like the two-body phase space.
+
+    The defaults are the fitted range of the POWHEG spectra, the 80 bins of
+    15 GeV from 255 to 1455 GeV, and J = 38, the value preferred by the
+    evidence (Dec 14 2026). The model is zero outside [m_lo, m_hi].
 
     Arguments
     ---------
@@ -81,12 +99,18 @@ class SplineBasis:
     m_hi      : upper end.
     threshold : multiply by phi(m) (True) or not (False).
     '''
-    def __init__(self, n_basis=40, m_lo=250.0, m_hi=1500.0, threshold=True):
+    def __init__(self, n_basis=38, m_lo=255.0, m_hi=1455.0, threshold=True):
         self.J, self.m_lo, self.m_hi, self.threshold = n_basis, m_lo, m_hi, threshold
         k = 3                                          # cubic
         n_break = n_basis - k + 1                      # breakpoints incl. both ends
         u = np.linspace(0.0, np.sqrt(m_hi - m_lo), n_break)
         self.breaks = m_lo + u**2
+
+        # Set the two ends exactly: in floating point m_lo + (sqrt(m_hi - m_lo))**2
+        # can differ from m_hi in the last digit (255 + sqrt(1200)**2 =
+        # 1455.0000000000002), which would put the last breakpoint beyond the
+        # clamped end knots, and SciPy rejects knots that are not in order.
+        self.breaks[0], self.breaks[-1] = m_lo, m_hi
         # Knot vector for SciPy's BSpline.
         #
         # A cubic B-spline is a smooth bump made of 4 cubic pieces joined at
@@ -97,10 +121,10 @@ class SplineBasis:
         #
         # To get a full set of bumps right up to the ends we "clamp" the knot
         # vector: repeat each end point k more times.
-        #   [m_lo]*k  is list repetition: [250.0]*3 -> [250.0, 250.0, 250.0]
+        #   [m_lo]*k  is list repetition: [255.0]*3 -> [255.0, 255.0, 255.0]
         #   np.r_[...] joins the three pieces into one array.
-        # Total knots = k + n_break + k = 44 for the defaults, and SciPy's rule
-        #   (number of B-splines) = (number of knots) - k - 1 = 40 = n_basis.
+        # Total knots = k + n_break + k = 42 for the defaults, and SciPy's rule
+        #   (number of B-splines) = (number of knots) - k - 1 = 38 = n_basis.
         # With clamping the B-splines sum to 1 everywhere on [m_lo, m_hi], and
         # only the first (last) one is non-zero at m_lo (m_hi).
         #
@@ -139,9 +163,11 @@ class SplineBasis:
         array [n_bins, J]. Each bin is cut at the spline breakpoints (where
         the B-splines change polynomial) and each piece is integrated with
         n_gauss-point Gauss-Legendre quadrature; pieces below threshold are
-        zero. Near the threshold phi has a square-root behaviour, so pieces
-        that start at the threshold use the substitution m = m_lo + v^2,
-        which removes it.
+        zero. Near the threshold phi has a square-root behaviour, so a piece
+        that starts at the threshold 2 M_H (possible only if m_lo = 2 M_H, as
+        in the models fitted before Dec 14 2026) uses the substitution
+        m = 2 M_H + v^2, which removes it. Above threshold phi is smooth and
+        plain Gauss-Legendre is accurate.
         '''
         x, w = np.polynomial.legendre.leggauss(n_gauss)   # nodes, weights on [-1, 1]
         edges = np.asarray(edges, dtype=np.float64)
@@ -152,11 +178,11 @@ class SplineBasis:
                 continue
             cuts = np.r_[a, self.breaks[(self.breaks > a) & (self.breaks < b)], b]
             for lo, hi in zip(cuts[:-1], cuts[1:]):
-                if self.threshold and lo <= self.m_lo + 1e-9:
-                    # substitution m = m_lo + v^2, dm = 2 v dv
-                    vlo, vhi = 0.0, np.sqrt(hi - self.m_lo)
+                if self.threshold and lo <= 2 * M_H + 1e-9:
+                    # substitution m = 2 M_H + v^2, dm = 2 v dv
+                    vlo, vhi = 0.0, np.sqrt(hi - 2 * M_H)
                     v = 0.5 * (vhi - vlo) * x + 0.5 * (vhi + vlo)
-                    m = self.m_lo + v**2
+                    m = 2 * M_H + v**2
                     out[k] += (0.5 * (vhi - vlo) * w * 2 * v) @ self.values(m)
                 else:
                     m = 0.5 * (hi - lo) * x + 0.5 * (hi + lo)
@@ -178,7 +204,7 @@ class SmoothHEFT:
     Typical use (tables: one row per spectrum, one column per bin)
     -----------
         model = SmoothHEFT(SplineBasis(40))
-        model.fit_poisson(C, I, T, q, use=use)   # C [S, 23], I [K, J], T [S, K], q [S]
+        model.fit_poisson(C, I, T, q, use=use)   # C [S, 23], I [K, J], T [S, K] = sigma_sk, q [S]
         F, V = model.predict(C_new, I_new)       # bin cross sections and variances, [S', K']
     '''
     def __init__(self, basis, n_coeffs=23):
@@ -195,15 +221,15 @@ class SmoothHEFT:
 
         # Two more rows make D square: the second differences that continue
         # the walk past the end with beta_{J+1} = beta_{J+2} = 0, i.e.
-        # beta_J and beta_{J-1} - 2 beta_J. They say that at m = 1500 GeV the
+        # beta_J and beta_{J-1} - 2 beta_J. They say that at m = m_hi = 1455 GeV the
         # level and the slope of each function are zero within the same
         # 1/sqrt(lam_i) that limits the change of slope from one coefficient
         # to the next. That is what the physics expects: above ~1 TeV the
         # gluon luminosity makes the cross section fall by orders of
         # magnitude (the SM d sigma/dm at 1455 GeV is 5e-4 of its peak), so
-        # at 1500 GeV the functions are close to zero on their own scale
-        # (fitted level and slope: a median 0.1% and 0.2% of the largest
-        # coefficient, i.e. 0.06 and 0.09 prior standard deviations). At
+        # at 1455 GeV the functions are close to zero on their own scale
+        # (fitted level and slope: a median 0.06% and 0.05% of the largest
+        # coefficient, i.e. 0.03 and 0.03 prior standard deviations). At
         # threshold, by contrast, the coefficients are largest, so the walk
         # must not be anchored there.
         end = np.zeros((2, J))
@@ -221,7 +247,7 @@ class SmoothHEFT:
     # ------------------------------------------------------------------------
     def _data_terms(self):
         '''
-        G = Phi^T W Phi and h = Phi^T W t, where Phi has one row per cell
+        G = Phi^T W Phi and h = Phi^T W sigma, where Phi has one row per cell
         (s, k): the derivative of F_sk with respect to beta, C_s (x) I_k.
         All of Phi at once would be too big (S*K rows of 23*J numbers), so
         the sum is done one bin at a time.
@@ -269,21 +295,25 @@ class SmoothHEFT:
             self._Hinv = Linv.T @ Linv
         return self._Hinv
 
-    def fit(self, C, I, T, var, use=None, lam=None, n_iter=200, rtol=1e-4,
-            damping=0.5, verbose=False):
+    def fit(self, C, I, T, var, use=None, lam=None, method='minuit', verbose=False,
+            **options):
         '''
         Fit the model to tables of data (one row per spectrum, one column per
         bin):
 
             C   [S, 23]  the monomials C_i(theta_s) of each spectrum
             I   [K, J]   the integrals of the basis over each bin
-            T   [S, K]   the cross sections
+            T   [S, K]   the cross sections sigma_sk
             var [S, K]   their variances
             use [S, K]   True for the cells in the fit (default: all)
 
-        The smoothness strengths lam (one per function) are fixed if given,
-        otherwise chosen by maximising the evidence with MacKay's updates
-        (see gamma below).
+        Three steps:
+          1. the data terms G = Phi^T W Phi and h = Phi^T W sigma;
+          2. the smoothness strengths lam_i: fixed if lam is given, otherwise
+             those that maximise the evidence p(sigma | Lambda)
+             (maximise_evidence; method 'minuit' or 'mackay', options passed
+             on to it);
+          3. at those lam_i, the posterior: beta_hat and H.
         '''
         self.C = np.asarray(C, np.float64)
         self.I = np.asarray(I, np.float64)
@@ -291,33 +321,130 @@ class SmoothHEFT:
         var = np.asarray(var, np.float64)
         use = np.ones(self.T.shape, bool) if use is None else np.asarray(use, bool)
 
-        # the weights: 1/variance in the cells of the fit, zero elsewhere
+        # 1. the weights (1/variance in the cells of the fit, zero elsewhere)
+        #    and the data terms
         self.W = np.zeros(self.T.shape)
         self.W[use] = 1.0 / var[use]
 
         self.G, self.h = self._data_terms()
 
-        # the scale of each function's block of G, for the starting strengths
-        diagG = np.diag(self.G).reshape(self.n, self.J)
-        scale = diagG.mean(axis=1)
-
+        # 2. the smoothness strengths
         if lam is not None:
             self.lam = np.asarray(lam, np.float64)
-            self._solve()
-            return self
+        else:
+            self.maximise_evidence(method=method, verbose=verbose, **options)
 
-        # start with a weak penalty: 1e-6 of the data curvature
-        self.lam = 1e-6 * scale / np.trace(self.Q) * self.J
+        # 3. the posterior at those strengths
+        self._solve()
+        return self
+
+    # ------------------------------------------------------------------------
+    # The evidence and its maximum
+    # ------------------------------------------------------------------------
+    def _curvature_scale(self):
+        # For each function, the data's "curvature" scale: the mean diagonal
+        # of its block of G, divided by the mean diagonal of Q. A strength
+        # lam_i of this size would make the prior as informative as the data.
+        # Used for the starting values and the limits of lam_i.
+        diagG = np.diag(self.G).reshape(self.n, self.J)
+        return diagG.mean(axis=1) / np.trace(self.Q) * self.J
+
+    def _penalties(self):
+        # beta_i^T Q beta_i for every function i: [23]
+        B = self.beta.reshape(self.n, self.J)
+        return np.einsum('ij,jk,ik->i', B, self.Q, B)
+
+    def maximise_evidence(self, method='minuit', lam0=None, verbose=False,
+                          n_iter=200, rtol=1e-4, damping=0.5):
+        '''
+        Choose the smoothness strengths lam_i that maximise the evidence
+
+            ln p(sigma | Lambda) = -chi2/2 - beta.Lambda.beta/2
+                                   + ln det(Lambda)/2 - ln det(H)/2 + const,
+
+        evaluated at the posterior mean beta_hat(Lambda) (see log_evidence),
+        with the weights W held fixed. The data terms G and h must already
+        be built (fit does this).
+
+        method  'minuit' : MINUIT's MIGRAD (iminuit) over u_i = ln(lam_i),
+                           with the exact gradient (default);
+                'mackay' : MacKay's fixed-point update (MacKay 1992), kept as
+                           a cross-check; the two agree (Dec 13 2026: lam_i
+                           to 1e-3, beta_hat to 2e-3 posterior s.d.).
+        lam0    starting strengths [23]; default 1e-6 of each function's
+                data curvature scale (a weak prior).
+        n_iter, rtol, damping: for 'mackay' only.
+
+        Sets self.lam (and, for 'minuit', self.minuit, the Minuit object:
+        self.minuit.hesse() gives the uncertainties of ln(lam_i)). Returns
+        self.lam.
+        '''
+        scale = self._curvature_scale()
+        lam = 1e-6 * scale if lam0 is None else np.asarray(lam0, np.float64)
+
+        if method == 'minuit':
+            self._maximise_minuit(lam, scale, verbose)
+        elif method == 'mackay':
+            self._maximise_mackay(lam, verbose, n_iter, rtol, damping)
+        else:
+            raise ValueError(f"method must be 'minuit' or 'mackay', not {method!r}")
+        return self.lam
+
+    def _maximise_minuit(self, lam, scale, verbose):
+        # iminuit is imported here, so that a user who only loads a fitted
+        # model and predicts does not need it
+        from iminuit import Minuit
+
+        # MINUIT minimises, so it is given -ln p(sigma | Lambda). The
+        # variables are u_i = ln(lam_i): the lam_i are positive and range
+        # over many orders of magnitude, and in u the maximum is close to a
+        # quadratic (u_i is determined to about +-0.25-0.6).
+        def minus_log_evidence(u):
+            self.lam = np.exp(np.asarray(u, np.float64))
+            self._solve()
+            return -self.log_evidence()
+
+        # The exact gradient. Differentiating ln p(sigma | Lambda) with
+        # respect to lam_i (beta_hat may be held fixed, since it maximises
+        # the exponent: the envelope theorem) gives
+        #   d/d lam_i = [J/lam_i - tr(Q H^{-1}_ii) - beta_i^T Q beta_i] / 2,
+        # so d/d u_i = lam_i d/d lam_i = [gamma_i - lam_i beta_i^T Q beta_i] / 2,
+        # with gamma_i = J - lam_i tr(Q H^{-1}_ii) (see gamma).
+        def gradient(u):
+            minus_log_evidence(u)
+            return -0.5 * (self.gamma() - self.lam * self._penalties())
+
+        m = Minuit(minus_log_evidence, np.log(lam), grad=gradient)
+        m.errordef = Minuit.LIKELIHOOD      # 0.5, as for a -ln(likelihood)
+
+        # Limits on u_i: lam_i from 1e-8 to 1e+8 times the data curvature
+        # scale, a safeguard so that MIGRAD's trial steps cannot reach values
+        # where H stops being positive definite in floating point. (This
+        # happened with the basis on 250-1500 GeV used before Dec 14 2026,
+        # whose first two B-splines lay below the first bin, so that only the
+        # prior constrained beta_i1 and beta_i2.) The maximum is far inside
+        # these limits.
+        m.limits = [(np.log(s) - 8 * np.log(10), np.log(s) + 8 * np.log(10)) for s in scale]
+
+        m.migrad()
+        if not m.valid:
+            raise RuntimeError(f'MIGRAD did not converge:\n{m.fmin}')
+
+        # leave the model at the maximum
+        minus_log_evidence(np.array(m.values))
+        self.minuit = m
+
+        if verbose:
+            print(f'  evidence maximised (MIGRAD, {m.nfcn} calls): ln Z = {-m.fval:.2f}')
+
+    def _maximise_mackay(self, lam, verbose, n_iter, rtol, damping):
+        # MacKay's update: at the maximum d ln Z / d lam_i = 0, i.e.
+        # lam_i = gamma_i / (beta_i^T Q beta_i). Iterate this fixed point.
+        self.lam = lam
         self._solve()
 
         for it in range(n_iter):
-            # MacKay's update: lam_i = gamma_i / (beta_i^T Q beta_i)
-            gam = self.gamma()
-            new = np.empty(self.n)
-            for i in range(self.n):
-                b = slice(i * self.J, (i + 1) * self.J)
-                curv = float(self.beta[b] @ self.Q @ self.beta[b])
-                new[i] = max(gam[i], 1e-6) / max(curv, 1e-300)
+            new = np.maximum(self.gamma(), 1e-6) / np.maximum(self._penalties(), 1e-300)
             change = np.max(np.abs(new / self.lam - 1))
 
             # move part of the way, in the logarithm (the plain update can
@@ -331,12 +458,11 @@ class SmoothHEFT:
             if change < rtol:
                 break
 
-        return self
-
     def fit_poisson(self, C, I, T, q, use=None, extra_var=None, n_irls=12,
                     verbose=False, **kwargs):
         '''
-        Fit to Poisson counts of equal-weight events: T_sk = q_s * n_sk, with
+        Fit to Poisson counts of equal-weight events: sigma_sk = q_s * n_sk
+        (the table T), with
         q [S] the cross section per event of each spectrum (the other tables
         as in fit). Weighting each bin by its OBSERVED count (Neyman's
         chi-squared) biases the fit low where counts are small, since
@@ -346,7 +472,8 @@ class SmoothHEFT:
         squares"); at convergence this is the Poisson maximum-likelihood fit
         (plus the prior). The first fit uses q * (T + q). extra_var
         (optional, [S, K]) is added to every variance, e.g. the model-error
-        term.
+        term. Other keyword arguments go to fit (e.g. method='mackay', or
+        lam to fix the strengths).
         '''
         C = np.asarray(C, np.float64)
         I = np.asarray(I, np.float64)
@@ -358,7 +485,8 @@ class SmoothHEFT:
         qq = np.asarray(q, np.float64)[:, None]
 
         var = qq * (T + qq) + ev
-        lam = kwargs.pop('lam', None)
+        lam_fixed = kwargs.pop('lam', None)          # strengths given by the user, if any
+        lam = lam_fixed
 
         for it in range(n_irls):
             # the smoothness is chosen by the evidence in the first pass and
@@ -382,7 +510,9 @@ class SmoothHEFT:
             if change < 1e-3:
                 break
 
-        self.fit(C, I, T, var, use=use, **kwargs)
+        # the final fit at the settled weights: the evidence is maximised
+        # again (unless the strengths were given)
+        self.fit(C, I, T, var, use=use, lam=lam_fixed, **kwargs)
         self.var = var
         return self
 
@@ -415,7 +545,7 @@ class SmoothHEFT:
 
     def log_evidence(self):
         '''
-        ln p(data | lam), up to a constant: -chi2/2 - beta.Lambda.beta/2 +
+        ln p(sigma | Lambda), up to a constant: -chi2/2 - beta.Lambda.beta/2 +
         ln det(Lambda)/2 - ln det(H)/2. Exact, since the model is linear. A
         model read with load() returns the stored value.
         '''
@@ -532,7 +662,7 @@ class SmoothHEFT:
         Rebuild a fitted model from the file written by heft_smooth.ipynb
         (runs/SMOOTH_<tag>/smooth_model.npz). No data are needed.
 
-            model = SmoothHEFT.load('runs/SMOOTH_J40/smooth_model.npz')
+            model = SmoothHEFT.load('runs/SMOOTH_J38/smooth_model.npz')
 
         A loaded model predicts; chi2() and log_evidence() return the values
         stored at the fit (if the file has them).
@@ -570,7 +700,7 @@ class SmoothHEFT:
         Arguments
         ---------
         theta       : array [5] or [N, 5].
-        edges       : bin edges in GeV, within 250-1455 GeV (default: the 80
+        edges       : bin edges in GeV, within m_lo-m_hi (default: the 80
                       bins of 15 GeV from 255 to 1455 GeV).
         model_error : include the model-error term in the uncertainty.
         discrepancy : the old name of model_error, still accepted.

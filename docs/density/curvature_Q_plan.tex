@@ -1,0 +1,160 @@
+\input{../smooth/smooth_preamble}
+\usepackage{bm}
+\usepackage{array}
+\newcommand{\T}{^{\mathsf T}}
+\newcommand{\gh}{\hat{\bm g}}
+
+\title{\textbf{The smooth model's prior as the density network's smoothness penalty}\\[4pt]
+\large $\sum_i\lambda_i\,\bm g_i\T Q\,\bm g_i$ in place of the relative curvature\\[4pt]
+\normalsize Plan, for review before any code is written}
+\author{P.~Bhat, N.~De~Filippis, K.\,F.~Johnson, H.\,B.~Prosper, R.~Starnes}
+\date{December 17, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent
+The density network (\code{HEFTDensity}, appendix~B) is fine-tuned with a smoothness penalty that is the
+\emph{relative} curvature of each function, averaged over the 23 functions and multiplied by one strength,
+$\lambda = 10^{-6}$. The smooth model instead uses a Gaussian prior on its spline coefficients,
+$\tfrac12\sum_i\lambda_i\bm\beta_i\T Q\bm\beta_i$, with $Q$ the anchored second-difference matrix and 23 strengths
+$\lambda_i$ set by the evidence. The aim is to give the network the same penalty, first with a single strength
+$\lambda_i = \lambda$, and see what happens. The penalty acts on function values, not on spline coefficients, so the
+plan's main question is how to turn the network's functions into the 38 numbers that $Q$ acts on
+(\S\ref{sec:map}); the answer below makes the penalty \emph{identical} to the smooth model's prior whenever the
+network's function is a spline of the smooth basis. The decisions are in \S\ref{sec:decisions}.
+\end{abstract}
+
+\section{The two penalties}
+
+\paragraph{Now.} With $g_i = P_ie^{Q_i}$ the network's own part of $a_i = \phi\,g_i$ (the threshold factor is
+physics), evaluated at 1,201 equally spaced values $z_j$ of the input variable
+$z = 2\sqrt{(m - 250)/1205} - 1$ between 255 and 1455~GeV,
+\begin{equation}
+  R = \frac1{23}\sum_{i=1}^{23}\frac{\sum_j\big(g_i(z_{j+1}) - 2g_i(z_j) + g_i(z_{j-1})\big)^2/h^4}{\sum_j g_i(z_j)^2},
+  \qquad \text{loss} = \overline{\text{Huber}} + \lambda R,
+\end{equation}
+where $\overline{\text{Huber}}$ is the mean over the training rows of the Huber loss of the pulls ($\delta = 2$) and
+the denominator is held fixed during differentiation (\code{HEFTDensity.curvature\_penalty}). Dividing by
+$\sum_jg_i^2$ makes $R$ blind to the size of each function, which is why one $\lambda$ could serve all 23.
+
+\paragraph{The smooth model.} With $a_i = \phi\sum_j\beta_{ij}B_j$ on 255--1455~GeV ($J = 38$) the negative log
+posterior is
+\begin{equation}
+  \tfrac12\chi^2(\bm\beta) + \tfrac12\sum_{i=1}^{23}\lambda_i\,\bm\beta_i\T Q\,\bm\beta_i,
+  \label{eq:smooth}
+\end{equation}
+with $\chi^2$ summed over the $N$ cells of the fit and $Q = D\T D$, $D$ the $38\times38$ second-difference matrix
+anchored at 1455~GeV ($\det Q = 1$). The fitted strengths range from $9\times10^7$ to $8\times10^{14}$ (median
+$1.2\times10^{10}$), largely because the functions differ in size by three orders of magnitude (the
+$\lambda_iy_i^2$, with $y_i = \max|a_i|$, span only two decades). At the evidence maximum
+$\sum_i\lambda_i\hat{\bm\beta}_i\T Q\hat{\bm\beta}_i = \sum_i\gamma_i = 627$, MacKay's identity.
+
+\section{From the network's functions to the numbers \texorpdfstring{$Q$}{Q} acts on}
+\label{sec:map}
+
+$Q$ acts on 38 spline coefficients per function; the network has functions. Three ways to obtain 38 numbers:
+
+\begin{description}[leftmargin=1.2em]
+\item[(a) Values at the Greville points.] A B-spline coefficient is approximately the function's value at the
+  \emph{Greville abscissa} $m^*_j = (t_{j} + t_{j+1} + t_{j+2})/3$ (average of the three interior knots of $B_j$;
+  exact for linear functions): 255, 255.3, 256.6, 259.6, 264.5, \dots, 1432.5, 1455~GeV. But only approximately: for the
+  smooth model's own functions, $g_i(\bm m^*)\T Q\,g_i(\bm m^*)$ is 0.34 to 1.95 times $\bm\beta_i\T Q\bm\beta_i$, and
+  $\sum_i\lambda_i(\cdot)$ is 453 instead of 627.
+\item[(b) The spline that interpolates at the Greville points.] The $38\times38$ matrix $X_{jl} = B_l(m^*_j)$ is
+  invertible (Schoenberg--Whitney; condition number 3.4), so the coefficients of the spline that passes through the
+  38 values are $\hat{\bm\beta}_i = X^{-1}\gh_i$, $\gh_i = g_i(\bm m^*)$, and the penalty
+  \begin{equation}
+    \Pi_i = \hat{\bm\beta}_i\T Q\,\hat{\bm\beta}_i = \gh_i\T\,\tilde Q\,\gh_i,\qquad \tilde Q = X^{-\mathsf T}QX^{-1},
+    \label{eq:Qtilde}
+  \end{equation}
+  is \emph{exactly} the smooth model's prior whenever $g_i$ is a spline of the smooth basis (checked: the smooth
+  model's $\bm\beta$ are recovered to $3\times10^{-16}$). $\tilde Q$ is a fixed $38\times38$ matrix, computed once;
+  the penalty costs 23 evaluations of the network at 38 points per step.
+\item[(c) Second differences on a fine grid,] uniform in $\sqrt{m - 255}$, as now but without the normalisation.
+  Simple, but its $\lambda$ has no relation to the smooth model's, and its scale depends on the grid spacing
+  ($h^{-4}$).
+\end{description}
+Recommended: (b). The two models then have the same prior, so any difference between them comes from the form of the
+functions (network versus splines) and not from the penalty. A network function that wiggles between the Greville
+points is not seen by (b); the smooth model cannot wiggle there by construction. Whether the network does is
+checked in \S\ref{sec:eval}.
+
+\section{Normalisation: making \texorpdfstring{$\lambda$}{lambda} the smooth model's \texorpdfstring{$\lambda$}{lambda}}
+
+The fine-tuning loss is a \emph{mean} over the $N$ training rows (about $2.8\times10^5$), and the Huber loss of the
+pulls is $\tfrac12z^2$ for $|z| \le 2$, so $\overline{\text{Huber}} \approx \chi^2/(2N)$. Dividing
+\cref{eq:smooth} by $N$, the penalty to add is
+\begin{equation}
+  \boxed{\;\text{loss} = \overline{\text{Huber}} + \frac1{2N}\sum_{i=1}^{23}\lambda_i\,\gh_i\T\tilde Q\,\gh_i\;}
+  \label{eq:loss}
+\end{equation}
+With this normalisation the $\lambda_i$ are on the same scale as the smooth model's, so the smooth fit tells us where
+to look.
+
+\section{What to expect from one \texorpdfstring{$\lambda$}{lambda}}
+
+$\gh_i\T\tilde Q\gh_i$ scales as the square of the size of the function, and the sizes differ by $10^3$, so one
+$\lambda$ penalises the largest functions about $10^6$ times more strongly than the smallest. In the smooth model the
+evidence's single $\lambda$ (with $\lambda_i = \lambda$) was about $10^9$; it predicted the spectra as well as the 23
+free $\lambda_i$, but $\ln Z$ was lower by about 1,600, and the poorly determined small functions $a_{16}$--$a_{23}$
+were then hardly smoothed at all. For the network, too small a $\lambda$ leaves the small functions free to
+wiggle (the relative penalty was introduced to stop exactly that); too large a $\lambda$ flattens the large ones,
+which would show up as a worse $-2\ln\lambda$ near threshold. A scan answers the question. If one $\lambda$ fails, the
+natural next steps are $\lambda_i = \lambda/y_i^2$ (one scale per function) or the smooth model's own $\hat\lambda_i$.
+
+\section{Code}
+\label{sec:code}
+
+\begin{itemize}
+\item \file{dihiggs/heftnet.py}, \code{HEFTDensity}: a new method \code{quadratic\_penalty(lam)} returning
+  $\tfrac12\sum_i\lambda_i\gh_i\T\tilde Q\gh_i$, with $\lambda$ a number or 23 numbers; $\bm m^*$ and $\tilde Q$ built once
+  and stored as buffers. They are computed with NumPy alone (the knot vector of the smooth basis, the Cox--de Boor
+  recursion at 38 points, the anchored $D$), so that \file{heftnet.py} does not import SciPy; a check against
+  \file{dihiggs/smooth.py} goes in the tests. \code{curvature\_penalty} is kept unchanged.
+\item \file{dihiggs/finetune.py}: a new argument \code{penalty='relative' | 'quadratic'} (default \code{'relative'},
+  so earlier runs are reproduced); for \code{'quadratic'} the penalty of \cref{eq:loss}, divided by the number of
+  training rows. The same in \code{finetune\_lbfgs}.
+\item \file{code/heft\_finetune.ipynb}: switches \code{PENALTY = 'quadratic'}, \code{CURV\_LAMBDAS} the values to
+  scan, and (option) \code{LAMBDA\_FROM = 'smooth'} to use the smooth model's $\hat\lambda_i$; run folders
+  \file{runs/FTD\_SiLU\_huber\_d2\_pearson\_Q<lambda>} (and \code{\_Qsmooth}). Everything else as the featured run:
+  start from \file{runs/DENS\_L1\_SiLU\_thr}, Huber $\delta = 2$, model variances, 5,000 iterations, learning rate
+  $10^{-4}$ halved every 1,250, best validation kept.
+\item Code commented as usual, blank lines between blocks; notebook edited cell by cell.
+\end{itemize}
+
+\section{Runs and evaluation}
+\label{sec:eval}
+
+\paragraph{Runs} (on the 5090, by you): $\lambda \in \{10^8, 10^{10}, 10^{12}\}$, plus, if wanted, the smooth model's
+$\hat\lambda_i$. A short CPU test in the cloud first (a few hundred iterations) to check that the penalty and its
+gradient behave and that the starting penalty has the expected size.
+
+\paragraph{Evaluation} (\file{code/heft\_density\_eval.ipynb}, extended to compare several runs), against the
+featured run (relative penalty, $\lambda = 10^{-6}$) and the smooth model:
+\begin{itemize}
+\item accuracy: $-2\ln\lambda$ per bin, 255--555 / above 555~GeV / median per spectrum;
+\item calibration: the network's own $\varepsilon(m)$ and the pulls by fifth of cancellation;
+\item the density against the smooth model: median difference overall, below 350~GeV, and at versus between the
+  bin centres (the wiggle test);
+\item the coefficient functions against the smooth model, by group ($a_1$--$a_{15}$, $a_{16}$--$a_{19}$,
+  $a_{20}$--$a_{23}$), and the penalty $\tfrac12\sum_i\lambda_i\gh_i\T\tilde Q\gh_i$ itself, per function, against the
+  smooth model's $\tfrac12\lambda\hat{\bm\beta}_i\T Q\hat{\bm\beta}_i$.
+\end{itemize}
+
+\section{Decisions}
+\label{sec:decisions}
+
+\begin{description}[leftmargin=2.6em, style=nextline]
+\item[D1] \textbf{What is penalised:} $g_i = P_ie^{Q_i}$, the network's part of $a_i = \phi g_i$ (the analogue of
+  $\sum_j\beta_{ij}B_j$), or $a_i$ itself. \emph{Recommended: $g_i$.}
+\item[D2] \textbf{The 38 numbers:} (a) values at the Greville points, (b) the interpolating spline's coefficients
+  ($\tilde Q$, exact for splines), or (c) a fine grid. \emph{Recommended: (b).}
+\item[D3] \textbf{Normalisation:} divide by the number of training rows, so that $\lambda$ is the smooth model's
+  $\lambda$. \emph{Recommended: yes.}
+\item[D4] \textbf{Values:} $\lambda \in \{10^8, 10^{10}, 10^{12}\}$; and a fourth run with the smooth model's
+  $\hat\lambda_i$? \emph{Recommended: the three, then decide.}
+\end{description}
+
+\end{document}

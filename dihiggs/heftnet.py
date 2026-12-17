@@ -24,6 +24,9 @@
 # Updated: Tue Dec 08 2026 HBP: layers built from a list (no exec); a = values,
 #          A = bin integrals throughout; spectrum and coefficient_integrals
 #          take any bin edges, as in smooth.py
+# Updated: Thu Dec 17 2026 HBP: HEFTDensity.quadratic_penalty, the smooth
+#          model's prior sum_i lam_i beta_i^T Q beta_i applied to the network's
+#          functions (docs/density/curvature_Q_plan.pdf)
 # ----------------------------------------------------------
 import torch
 import torch.nn as nn
@@ -163,6 +166,84 @@ class HEFTNet(mlp.Model):
         return P * torch.exp(Q)
 
 
+# ----------------------------------------------------------
+# The smooth model's prior, for the network's functions
+# (docs/density/curvature_Q_plan.pdf)
+# ----------------------------------------------------------
+def smooth_prior_matrices(n_basis=38, m_lo=255.0, m_hi=1455.0):
+    '''
+    What HEFTDensity.quadratic_penalty needs to apply the smooth model's
+    prior (dihiggs/smooth.py) to a function g(m) given by the network:
+
+        m_star [J]     the Greville abscissae of the smooth model's J cubic
+                       B-splines: B_j's three interior knots, averaged. A
+                       B-spline coefficient is close to the function's value
+                       there (equal for linear functions).
+        Dt     [J, J]  D X^{-1}, where X[j, l] = B_l(m_star[j]) and D is the
+                       smooth model's anchored second-difference matrix. For
+                       g_hat = g(m_star), beta_hat = X^{-1} g_hat are the
+                       coefficients of the spline that passes through the J
+                       values (X is invertible: Schoenberg-Whitney), so
+                       |Dt g_hat|^2 = beta_hat^T Q beta_hat, Q = D^T D: exactly
+                       the smooth model's penalty when g is a spline of its
+                       basis.
+
+    The basis is built as in smooth.SplineBasis (breakpoints uniform in
+    sqrt(m - m_lo), clamped knot vector), with NumPy only, so that this
+    module does not need SciPy. Returns numpy arrays (m_star, Dt).
+    '''
+    k = 3                                              # cubic
+    J = n_basis
+    n_break = J - k + 1                                # breakpoints, both ends included
+
+    # breakpoints and the clamped knot vector, as in smooth.SplineBasis
+    u = np.linspace(0.0, np.sqrt(m_hi - m_lo), n_break)
+    breaks = m_lo + u**2
+    breaks[0], breaks[-1] = m_lo, m_hi                 # exact ends (rounding)
+    t = np.r_[[m_lo] * k, breaks, [m_hi] * k]          # J + k + 1 knots
+
+    # Greville abscissae: for B_j (knots t[j], ..., t[j+4], zero-based j)
+    # the mean of its three interior knots t[j+1], t[j+2], t[j+3]
+    m_star = np.array([t[j + 1:j + 4].mean() for j in range(J)])
+
+    # X[j, l] = B_l(m_star[j]) by the Cox-de Boor recursion. Degree 0: the
+    # indicator of [t_l, t_{l+1}); the last non-empty interval is closed at
+    # m_hi, so that the B-splines sum to 1 at the upper end as well.
+    x = m_star
+    B = np.zeros((len(x), len(t) - 1))
+    for l in range(len(t) - 1):
+        if t[l] < t[l + 1]:
+            B[:, l] = (x >= t[l]) & (x < t[l + 1])
+    last = np.nonzero(t[:-1] < t[1:])[0][-1]           # the last non-empty interval
+    B[x == m_hi, last] = 1.0
+
+    for p in range(1, k + 1):
+        # B_{l,p} = (x - t_l)/(t_{l+p} - t_l) B_{l,p-1}
+        #         + (t_{l+p+1} - x)/(t_{l+p+1} - t_{l+1}) B_{l+1,p-1}, with 0/0 = 0
+        new = np.zeros((len(x), len(t) - 1 - p))
+        for l in range(len(t) - 1 - p):
+            d1 = t[l + p] - t[l]
+            d2 = t[l + p + 1] - t[l + 1]
+            if d1 > 0:
+                new[:, l] += (x - t[l]) / d1 * B[:, l]
+            if d2 > 0:
+                new[:, l] += (t[l + p + 1] - x) / d2 * B[:, l + 1]
+        B = new
+    X = B                                              # [J, J]
+
+    # the smooth model's anchored second-difference matrix (smooth.py):
+    # J - 2 second differences, then beta_J and beta_{J-1} - 2 beta_J
+    D = np.diff(np.eye(J), n=2, axis=0)
+    end = np.zeros((2, J))
+    end[0, J - 1] = 1.0
+    end[1, J - 2], end[1, J - 1] = 1.0, -2.0
+    D = np.vstack([D, end])                            # [J, J], |det D| = 1
+
+    # D X^{-1}, by solving X^T Dt^T = D^T (better than forming the inverse)
+    Dt = np.linalg.solve(X.T, D.T).T
+    return m_star, Dt
+
+
 class HEFTDensity(HEFTNet):
     '''
     HEFTNet as a density.
@@ -286,6 +367,49 @@ class HEFTDensity(HEFTNet):
         g = self.coeffs(z)                                    # [n_points, n_coeffs]
         d2 = torch.diff(g, n=2, dim=0) / h**2                 # g[j+2] - 2 g[j+1] + g[j], over h^2
         return ((d2**2).sum(0) / (g.detach()**2).sum(0)).mean()
+
+    def smoothness_terms(self):
+        '''
+        For each of the 23 functions, the smooth model's prior penalty of the
+        network's part g_i = P_i e^{Q_i} (a_i without the threshold factor,
+        as the spline part of the smooth model is sum_j beta_ij B_j):
+
+            Pi_i = beta_hat_i^T Q beta_hat_i = |Dt g_i(m_star)|^2,
+
+        where beta_hat_i are the coefficients of the smooth model's spline
+        through the values of g_i at its 38 Greville abscissae m_star (see
+        smooth_prior_matrices). A tensor [23], differentiable. The quadratic
+        form is evaluated in double precision: the second differences of a
+        smooth function are small differences of large numbers.
+        '''
+        p = next(self.parameters())
+
+        # m_star and Dt are computed once and kept (not saved with the
+        # parameters, so saved models load as before)
+        if getattr(self, '_prior_cache', None) is None or self._prior_cache[0].device != p.device:
+            m_star, Dt = smooth_prior_matrices()
+            self._prior_cache = (torch.tensor(m_star, dtype=torch.float64, device=p.device),
+                                 torch.tensor(Dt, dtype=torch.float64, device=p.device))
+        m_star, Dt = self._prior_cache
+
+        g = self.coeffs(self.network_input(m_star.to(p.dtype)))     # [38, 23]
+        r = Dt @ g.double()                                          # [38, 23]: D beta_hat
+        return (r**2).sum(dim=0)                                     # [23]
+
+    def quadratic_penalty(self, lam):
+        '''
+        The smooth model's prior for the network's functions:
+
+            (1/2) sum_i lam_i Pi_i,     Pi_i = smoothness_terms()[i],
+
+        with lam a number (the same strength for every function) or 23
+        numbers. finetune.py divides it by the number of training rows,
+        because its data loss is a mean over the rows, so that lam is on the
+        scale of the smooth model's strengths (about 1e8 to 1e15).
+        '''
+        terms = self.smoothness_terms()
+        lam = torch.as_tensor(lam, dtype=terms.dtype, device=terms.device)
+        return 0.5 * (lam * terms).sum().to(next(self.parameters()).dtype)
 
     # ---- the prediction for training rows -----------------------------------
     def forward(self, x):

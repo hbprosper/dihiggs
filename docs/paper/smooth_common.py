@@ -8,7 +8,7 @@
 # the end of this file).  Run the figure scripts from docs/paper.
 #
 # Inputs (all in the repository; nothing outside it is read):
-#   code/runs/SMOOTH_J40/smooth_model.npz        the fitted model (heft_smooth.ipynb)
+#   code/runs/SMOOTH_J38/smooth_model.npz        the fitted model (heft_smooth.ipynb)
 #   data/heft_wide_gauss_testdata_13TeV.csv      the 1,000 test spectra
 #   data/heft_wide_gauss_traindata_13TeV.csv.gz  the training rows (training_rows(), quick_test_rows())
 #   code/runs/ENS_bootstrap_huber_d2_1/member_*  the 20 networks (network_bins(), network_density())
@@ -37,7 +37,7 @@ if REPO not in sys.path:
 from dihiggs.smooth import SmoothHEFT, heft_monomials
 from dihiggs import counts as CN
 
-MODEL_FILE = os.path.join(REPO, 'code', 'runs', 'SMOOTH_J40', 'smooth_model.npz')
+MODEL_FILE = os.path.join(REPO, 'code', 'runs', 'SMOOTH_J38', 'smooth_model.npz')
 TEST_FILE  = os.path.join(REPO, 'data', 'heft_wide_gauss_testdata_13TeV.csv')
 TRAIN_FILE = os.path.join(REPO, 'data', 'heft_wide_gauss_traindata_13TeV.csv.gz')
 NET_DIR    = os.path.join(REPO, 'code', 'runs', 'ENS_bootstrap_huber_d2_1')
@@ -81,7 +81,7 @@ def _build_cache():
     # the density d sigma/dm on a fine grid, with its fit variance (the
     # variance of sum_i C_i a_i(m) is C^T K(m) C, with K(m) the 23x23
     # covariance of the a_i(m); see SmoothHEFT._covariances)
-    mg = np.linspace(252.5, 1455.0, 482)
+    mg = np.linspace(255.0, 1455.0, 481)                    # the range of the splines, 2.5 GeV steps
     dens, dvar = model.density(C, mg)                       # [nS, M]
     a = model.coefficients(mg)[0]                           # [M, 23] in pb/GeV
     dS = np.abs(C) @ np.abs(a).T                            # [nS, M]: sum_i |C_i a_i(m)|

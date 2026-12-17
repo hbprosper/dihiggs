@@ -64,7 +64,7 @@ for j, (label, s) in enumerate(cols):
     zx.set_ylim(-5.5, 5.5); zx.set_yticks([-4, 0, 4])
 
     for a_ in (ax, dx, zx):
-        a_.set_xlim(250, 1455); a_.set_xticks([500, 1000])
+        a_.set_xlim(255, 1455); a_.set_xticks([500, 1000])
         a_.tick_params(labelsize=12, direction='in', which='both', top=True, right=True)
     ax.tick_params(labelbottom=False); dx.tick_params(labelbottom=False)
     zx.set_xlabel(r'$m_{hh}$ [GeV]', fontsize=13)

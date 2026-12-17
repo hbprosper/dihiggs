@@ -73,7 +73,7 @@ subprocess.run([sys.executable, os.path.join(model_dir, 'model_error_study.py')]
 shutil.copy(os.path.join(model_dir, 'fig_model_error.pdf'), 'fig_A_model_error.pdf')
 
 # ---- coefficient functions --------------------------------------------------------
-mc = np.arange(250.0, 1455.0 + 1e-9, 1.0)
+mc = np.arange(255.0, 1455.0 + 1e-9, 1.0)          # the range of the splines
 a_sm, sd_sm = smooth.coefficients(mc)
 a_nn = net.coefficients(mc)
 def coef_fig(with_net, out):

@@ -205,7 +205,7 @@ section[id] { scroll-margin-top: 16px; }
       <p>The primary model needs only NumPy and SciPy. Run from the repository root:</p>
 <pre>from dihiggs.smooth import SmoothHEFT
 model = SmoothHEFT.load(
-  'code/runs/SMOOTH_J40/smooth_model.npz')
+  'code/runs/SMOOTH_J38/smooth_model.npz')
 theta = [1, 1, 0, 0, 0]          <span class="c"># the SM</span>
 sigma, sd = model.spectrum(theta)
 <span class="c"># pb per 15 GeV bin, 255-1455 GeV; sd includes
@@ -231,7 +231,7 @@ sigma, sd = model.spectrum(theta)
   <table>
     <thead><tr><th>Model</th><th>Status</th><th>What it is</th><th>Written up in</th></tr></thead>
     <tbody>
-      <tr><td>Smooth 23&times;80 model</td><td><span class="chip ok">primary</span></td><td>Each a<sub>i</sub>(m) is a cubic spline (40 basis functions) times the threshold factor, fitted to bin integrals. The smoothness prior is a random walk of the spline coefficients, anchored at 1500&nbsp;GeV where the cross section has fallen by orders of magnitude. Linear in its parameters, so the posterior is exactly Gaussian. <span class="path">dihiggs/smooth.py</span></td><td><a href="https://github.com/hbprosper/dihiggs/blob/main/docs/smooth/smooth_results.pdf">smooth_results.pdf</a></td></tr>
+      <tr><td>Smooth 23&times;80 model</td><td><span class="chip ok">primary</span></td><td>Each a<sub>i</sub>(m) is a cubic spline (38 basis functions on the fitted range, 255&ndash;1455&nbsp;GeV) times the threshold factor, fitted to bin integrals. The smoothness prior is a random walk of the spline coefficients, anchored at 1455&nbsp;GeV where the cross section has fallen by orders of magnitude; its 23 strengths maximise the evidence (found with MINUIT). Linear in its parameters, so the posterior is exactly Gaussian. <span class="path">dihiggs/smooth.py</span></td><td><a href="https://github.com/hbprosper/dihiggs/blob/main/docs/smooth/smooth_results.pdf">smooth_results.pdf</a></td></tr>
       <tr><td>Density network</td><td><span class="chip check">cross-check</span></td><td>A neural network for the a<sub>i</sub>(m) as densities, compared with POWHEG through bin integrals, with a weak smoothness penalty. <span class="path">HEFTDensity</span> in <span class="path">dihiggs/heftnet.py</span></td><td><a href="https://github.com/hbprosper/dihiggs/blob/main/docs/density/density_results.pdf">density_results.pdf</a></td></tr>
       <tr><td>Bin-value networks and ensembles</td><td><span class="chip old">history</span></td><td>The original <span class="path">HEFTNet</span>, which models bin contents at bin centres; seeds and bootstrap ensembles; Huber fine-tune.</td><td><a href="https://github.com/hbprosper/dihiggs/blob/main/docs/report/dihiggs_report.pdf">dihiggs_report.pdf</a></td></tr>
       <tr><td>Bayesian network, Laplace mixture</td><td><span class="chip old">history</span></td><td>HMC over the network parameters; a mixture of linearised Laplace approximations. Showed that parameter uncertainty is small and model error dominates.</td><td><a href="https://github.com/hbprosper/dihiggs/blob/main/docs/bnn/laplace_explained.pdf">laplace_explained.pdf</a></td></tr>
@@ -245,7 +245,7 @@ sigma, sd = model.spectrum(theta)
   <table>
     <thead><tr><th>Model</th><th class="num">255&ndash;555 GeV</th><th class="num">&gt; 555 GeV</th><th class="num">median per spectrum</th></tr></thead>
     <tbody>
-      <tr class="hl"><td>Smooth model</td><td class="num">1.567</td><td class="num">1.100</td><td class="num">1.078</td></tr>
+      <tr class="hl"><td>Smooth model</td><td class="num">1.559</td><td class="num">1.100</td><td class="num">1.075</td></tr>
       <tr><td>Free fit, 23 numbers per bin (the best any 23-term model can do)</td><td class="num">1.559</td><td class="num">1.105</td><td class="num">1.075</td></tr>
       <tr><td>Density network (Huber &delta; = 2, smoothness &lambda; = 10<sup>&minus;6</sup>)</td><td class="num">1.604</td><td class="num">1.102</td><td class="num">1.073</td></tr>
       <tr><td>Old bin-value network ensemble (20 networks)</td><td class="num">1.561</td><td class="num">1.121</td><td class="num">1.085</td></tr>
@@ -270,7 +270,7 @@ sigma, sd = model.spectrum(theta)
         <div>
           <p><span class="chip ok">primary</span> <a href="https://github.com/hbprosper/dihiggs/blob/main/code/heft_smooth.ipynb">heft_smooth.ipynb</a></p>
           <p>Fits the smooth model and its model-error coefficient &epsilon;(m). About 90 s on a laptop CPU.</p>
-          <p class="out">Writes <span class="path">runs/SMOOTH_J40/</span>.</p>
+          <p class="out">Writes <span class="path">runs/SMOOTH_J38/</span>.</p>
         </div>
         <div>
           <p><span class="chip check">cross-check</span> <a href="https://github.com/hbprosper/dihiggs/blob/main/code/heft_train.ipynb">heft_train.ipynb</a>, then <a href="https://github.com/hbprosper/dihiggs/blob/main/code/heft_finetune.ipynb">heft_finetune.ipynb</a></p>
@@ -369,7 +369,8 @@ sigma, sd = model.spectrum(theta)
   <table>
     <thead><tr><th>Folder</th><th>In git?</th><th>What it holds</th></tr></thead>
     <tbody>
-      <tr><td class="path">SMOOTH_J40</td><td>yes</td><td>The smooth model: 40 splines per function (<span class="path">smooth_model.npz</span>)</td></tr>
+      <tr><td class="path">SMOOTH_J38</td><td>yes</td><td>The smooth model: 38 splines per function on 255&ndash;1455&nbsp;GeV (<span class="path">smooth_model.npz</span>)</td></tr>
+      <tr><td class="path">SMOOTH_J40</td><td>yes</td><td>The previous smooth model (40 splines on 250&ndash;1500&nbsp;GeV, before 14 December 2026); still the truth of <span class="path">code/density_ablation.py</span></td></tr>
       <tr><td class="path">DENS_L1_SiLU_thr</td><td>yes</td><td>Density network after L1 training: SiLU activation, threshold factor</td></tr>
       <tr><td class="path">FTD_SiLU_huber_d2_pearson_curv1e-06</td><td>yes</td><td>The featured density network: fine-tuned with Huber &delta; = 2, Poisson variances from the model, smoothness &lambda; = 10<sup>&minus;6</sup></td></tr>
       <tr><td class="path">L1Loss, FT_huber_d*, ENS_*, LAPLACE_*, BNN_poisson_full</td><td>yes</td><td>The original networks, their ensembles, the Laplace mixture and the Bayesian network</td></tr>
@@ -394,7 +395,7 @@ sigma, sd = model.spectrum(theta)
 </section>
 
 <footer>
-  Last updated 8 December 2026, after commit <span class="path">5647400</span>. The repository is public; this page links to the files on GitHub.
+  Last updated 14 December 2026, after commit <span class="path">4136a34</span>. The repository is public; this page links to the files on GitHub.
 </footer>
 </main>
 </div>
@@ -413,6 +414,9 @@ sigma, sd = model.spectrum(theta)
       ['docs/theory.pdf', 'LHC Higgs Working Group note (arXiv:2304.01968): the 23-term form of the HEFT cross section.', 'ok', 'theory monomials reference']
     ]],
     ['The smooth model (primary)', [
+      ['docs/smooth/smooth_model_math.pdf', 'The mathematics of the smooth model in one document: the model, the posterior and the evidence (maximised with MINUIT), the predictions and the model-error term, with a table of symbols and code names.', 'ok', 'mathematics posterior evidence prior symbols'],
+      ['docs/smooth/knots_bsplines.pdf', 'The breakpoints, the clamped knot vector, the Cox-de Boor recursion and the 38 basis functions, with the first four written out.', 'ok', 'knots b-splines clamping basis'],
+      ['docs/smooth/range_plan.pdf', 'Plan (with the decisions taken): the splines on the fitted range, 255-1455 GeV, and J = 38 chosen by the evidence.', 'plan', 'range knots evidence'],
       ['docs/smooth/smooth_plan.pdf', 'Plan: splines times the threshold factor, fitted to bin integrals, smoothness set by the evidence.', 'plan', 'spline evidence'],
       ['docs/smooth/smooth_results.pdf', 'Results: accuracy, calibration, the merged-bin test, the edge bins, sensitivity.', 'ok', 'spline merged-bin'],
       ['docs/smooth/gaussian_evidence.pdf', 'Gaussian likelihood times Gaussian prior, step by step: the exact posterior, the evidence, MacKay\'s update, and why the prior is anchored at 1500 GeV.', 'ok', 'posterior evidence mackay prior derivation'],

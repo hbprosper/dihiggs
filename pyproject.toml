@@ -18,6 +18,8 @@ dependencies = [
     "matplotlib",
     "torch",
     "pyyaml",
+    "scipy",
+    "iminuit",
 ]
 
 [project.urls]

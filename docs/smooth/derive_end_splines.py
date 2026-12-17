@@ -4,7 +4,8 @@
 # docs/smooth/knots_bsplines.pdf, section 7. Run from anywhere; needs sympy and scipy.
 #
 # NOTE on labels: this script numbers the knots by the breakpoint index,
-# t_{-3} = t_{-2} = t_{-1} = t_0 = 2 m_h, so B_j = B_{j-4,3}. The note now uses
+# t_{-3} = t_{-2} = t_{-1} = t_0 = m_lo (255 GeV since Dec 14 2026; 2 m_h = 250 GeV
+# before), so B_j = B_{j-4,3}. The numerical check uses the model's current basis. The note now uses
 # the zero-based SciPy labelling, B_j = B_{j-1,3}: add 3 to every knot index and
 # to the first index of every B_{n,k} printed here (t_0 here is t_3 there).
 import os, sys
@@ -58,8 +59,9 @@ for (name, iv), expr in pieces.items():
     worst = max(worst, np.abs(f(mm) - ref).max())
 print('largest difference from the code over all pieces:', worst)
 
-# peak values of B_2 and B_3 (and by symmetry B_39, B_38) on the real knots
-mm = np.linspace(250, 1500 - 1e-9, 200001)
+# peak values of B_1..B_4 and of the last four (by symmetry) on the real knots
+mm = np.linspace(basis.m_lo, basis.m_hi - 1e-9, 200001)
 Bm = BSpline.design_matrix(mm, basis.knots, 3).toarray()
-for j in [0, 1, 2, 3, 36, 37, 38, 39]:
+J = basis.J
+for j in [0, 1, 2, 3, J - 4, J - 3, J - 2, J - 1]:
     print(f'B_{j+1}: max {Bm[:, j].max():.4f} at m = {mm[Bm[:, j].argmax()]:.2f} GeV')

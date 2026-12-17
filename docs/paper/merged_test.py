@@ -59,7 +59,7 @@ nS = len(T)
 # 2. Smooth model and free fit on the merged bins
 # ------------------------------------------------------------------------------
 from dihiggs.smooth import SplineBasis
-basis = SplineBasis(40, threshold=True)
+basis = SplineBasis()                       # the model's basis: 255-1455 GeV, J = 38 (the defaults)
 # the merged data as tables: one row per spectrum, one column per 30 GeV bin
 T30 = g.pivot(index='ID', columns='pair', values='sigma').to_numpy()     # [S, 40]
 use30 = ~np.isnan(T30)                                                  # False for incomplete pairs

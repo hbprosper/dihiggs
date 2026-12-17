@@ -1,0 +1,29 @@
+% The first four cubic B-splines of the smooth model (SciPy labelling B_j = B_{j-1,3}).
+% Needs only amsmath. Checked against SciPy and dihiggs.smooth.SplineBasis to 4e-14 (Dec 14 2026).
+In terms of
+\begin{equation}
+  s = \frac{m - 255~\text{GeV}}{\delta}, \qquad \delta = \frac{1200}{35^2}~\text{GeV} \approx 0.980~\text{GeV},
+\end{equation}
+the breakpoints $m_b = 255~\text{GeV} + \delta\, b^2$ lie at the perfect squares $s = b^2$ ($b = 0, \dots, 35$),
+and the clamped knot vector begins $s = 0, 0, 0, 0, 1, 4, 9, 16, \dots$ The first four B-splines are then
+polynomials in $s$ with rational coefficients (each is zero outside the intervals shown):
+\begin{align}
+  B_1(s) &= (1-s)^3, \qquad 0 \le s < 1, \\[4pt]
+  B_2(s) &= \begin{cases}
+    \tfrac{3}{16}\, s\,(7s^2 - 20s + 16), & 0 \le s < 1,\\[2pt]
+    \tfrac{1}{48}\,(4-s)^3,               & 1 \le s < 4,
+  \end{cases} \\[4pt]
+  B_3(s) &= \begin{cases}
+    \tfrac{1}{144}\, s^2\,(108 - 49s),           & 0 \le s < 1,\\[2pt]
+    \tfrac{1}{144}\,(5s^3 - 54s^2 + 162s - 54),  & 1 \le s < 4,\\[2pt]
+    \tfrac{1}{360}\,(9-s)^3,                     & 4 \le s < 9,
+  \end{cases} \\[4pt]
+  B_4(s) &= \begin{cases}
+    \tfrac{1}{36}\, s^3,                           & 0 \le s < 1,\\[2pt]
+    -\tfrac{1}{180}\,(3s^3 - 24s^2 + 24s - 8),     & 1 \le s < 4,\\[2pt]
+    \tfrac{1}{180}\,(s-2)(s^2 - 22s + 124),        & 4 \le s < 9,\\[2pt]
+    \tfrac{1}{1260}\,(16-s)^3,                     & 9 \le s < 16.
+  \end{cases}
+\end{align}
+$B_4$ is the first full (four-piece) bump; $B_1$, $B_2$, $B_3$ are truncated by the clamping at $s = 0$, where
+$B_1(0) = 1$ and the others vanish.
