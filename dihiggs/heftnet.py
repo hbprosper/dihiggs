@@ -27,6 +27,8 @@
 # Updated: Thu Dec 17 2026 HBP: HEFTDensity.quadratic_penalty, the smooth
 #          model's prior sum_i lam_i beta_i^T Q beta_i applied to the network's
 #          functions (docs/density/curvature_Q_plan.pdf)
+# Updated: Fri Dec 18 2026 HBP: input_map='sqrt255', z = 2 sqrt((m - 255)/1200) - 1
+#          on the fitted range (docs/density/single_stage_plan.pdf)
 # ----------------------------------------------------------
 import torch
 import torch.nn as nn
@@ -266,8 +268,9 @@ class HEFTDensity(HEFTNet):
                     SiLU, so that the density is smooth (no kinks).
     n_nodes       : Gauss-Legendre nodes per bin (8 is accurate to < 3e-5).
     threshold     : multiply the a_i by the threshold factor phi(m).
-    input_map     : 'sqrt' (default) or 'linear': the network's input variable;
-                    see network_input.
+    input_map     : 'sqrt' (default, from 250 GeV), 'sqrt255' (from 255 GeV)
+                    or 'linear': the network's input variable; see
+                    network_input.
     edges         : bin edges in GeV (default: the 80 bins of 15 GeV).
     n_coeffs, monomial_fn : for tests with other functional forms only.
     '''
@@ -286,7 +289,7 @@ class HEFTDensity(HEFTNet):
         self.n_bins    = len(edges) - 1
         self.n_nodes   = n_nodes
         self.threshold = threshold
-        assert input_map in ('sqrt', 'linear'), input_map
+        assert input_map in ('sqrt', 'sqrt255', 'linear'), input_map
         self.input_map = input_map
 
     # ---- the density --------------------------------------------------------
@@ -297,14 +300,22 @@ class HEFTDensity(HEFTNet):
     def network_input(self, m):
         '''
         The network's input variable for the masses m (GeV).
-        'sqrt'  : z = 2 sqrt((m - 250)/(1455 - 250)) - 1, from -0.87 at 255 GeV to
-                  1 at 1455 GeV. Like the spline knots, it stretches the threshold
-                  region, where the functions change fastest: 255-435 GeV is a
-                  third of the range of z, against 12% of the range of x below.
-        'linear': x = (m - 255)/1500, the input of HEFTNet.
+        'sqrt'   : z = 2 sqrt((m - 250)/(1455 - 250)) - 1, from -0.87 at 255 GeV to
+                   1 at 1455 GeV. Like the spline knots, it stretches the threshold
+                   region, where the functions change fastest: 255-435 GeV is a
+                   third of the range of z, against 12% of the range of x below.
+        'sqrt255': z = 2 sqrt((m - 255)/(1455 - 255)) - 1, from exactly -1 at
+                   255 GeV to 1 at 1455 GeV: the same square-root stretch, on the
+                   fitted range (as the smooth model's knots). Note that a part
+                   of the network's function linear in z is proportional to
+                   sqrt(m - 255) in m, with an infinite slope at 255 GeV
+                   (docs/density/single_stage_plan.pdf).
+        'linear' : x = (m - 255)/1500, the input of HEFTNet.
         '''
         if self.input_map == 'sqrt':
             return 2 * torch.sqrt(torch.clamp(m - 2 * M_H, min=0.0) / (EDGES[-1] - 2 * M_H)) - 1
+        if self.input_map == 'sqrt255':
+            return 2 * torch.sqrt(torch.clamp(m - M_LO, min=0.0) / (EDGES[-1] - M_LO)) - 1
         return (m - M_LO) / M_SCALE
 
     def density_coeffs(self, m):
