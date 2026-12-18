@@ -137,7 +137,7 @@ with torch.no_grad():
 f_d = C_t @ A15.T
 
 # the reference: the published models, fitted on the 15 GeV bins
-net15 = load_density_network('FTD_SiLU_huber_d2_pearson_curv1e-06')
+net15 = load_density_network('FTD_SiLU_huber_d2_pearson_curv1e-06_sqrt255')   # the featured network (Dec 18 2026)
 f_d15 = net15.spectrum(theta_t)
 
 # ------------------------------------------------------------------------------

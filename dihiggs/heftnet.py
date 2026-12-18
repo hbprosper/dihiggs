@@ -29,6 +29,7 @@
 #          functions (docs/density/curvature_Q_plan.pdf)
 # Updated: Fri Dec 18 2026 HBP: input_map='sqrt255', z = 2 sqrt((m - 255)/1200) - 1
 #          on the fitted range (docs/density/single_stage_plan.pdf)
+#          The featured network now uses 'sqrt255' (two-stage training)
 # ----------------------------------------------------------
 import torch
 import torch.nn as nn
@@ -268,9 +269,11 @@ class HEFTDensity(HEFTNet):
                     SiLU, so that the density is smooth (no kinks).
     n_nodes       : Gauss-Legendre nodes per bin (8 is accurate to < 3e-5).
     threshold     : multiply the a_i by the threshold factor phi(m).
-    input_map     : 'sqrt' (default, from 250 GeV), 'sqrt255' (from 255 GeV)
-                    or 'linear': the network's input variable; see
-                    network_input.
+    input_map     : 'sqrt' (from 250 GeV; the class default, kept so that
+                    older runs load as they were trained), 'sqrt255' (from
+                    255 GeV; the default of heft_train and heft_finetune since
+                    Dec 18 2026) or 'linear': the network's input variable;
+                    see network_input.
     edges         : bin edges in GeV (default: the 80 bins of 15 GeV).
     n_coeffs, monomial_fn : for tests with other functional forms only.
     '''
@@ -363,9 +366,11 @@ class HEFTDensity(HEFTNet):
         on n_points equally spaced values z_j (spacing h) of the network's input
         variable from 255 GeV to 1455 GeV, the second derivative by second
         differences, d^2 g/dz^2 at z_j = (g_{j+1} - 2 g_j + g_{j-1}) / h^2.
-        With the default input z ~ sqrt(m - 250 GeV), this is the variable in
-        which the spline model's smoothness prior acts (its knots are uniform
-        in sqrt(m - 250)). The denominator is held fixed (detach), so the
+        The points z_j are uniform in the network's own input, from its value
+        at 255 GeV to 1 (at 1455 GeV). With input_map='sqrt255' (the featured
+        network since Dec 18 2026) that is z = 2 sqrt((m - 255)/1200) - 1 on
+        [-1, 1], the variable in which the smooth model's knots are uniform,
+        so both models measure smoothness in the same variable. The denominator is held fixed (detach), so the
         penalty discourages curvature without shrinking the functions.
         Multiply by a strength lambda and add it to the loss (finetune.py,
         argument curvature). See docs/density/density_plan.pdf, section 6.

@@ -1,0 +1,6 @@
+\contentsline {section}{\numberline {1}Principles}{1}{section.1}%
+\contentsline {section}{\numberline {2}Appendix A: the smooth model}{2}{section.2}%
+\contentsline {section}{\numberline {3}Appendix B: the neural-network density model}{2}{section.3}%
+\contentsline {section}{\numberline {4}Files}{3}{section.4}%
+\contentsline {section}{\numberline {5}Schedule (two weeks)}{3}{section.5}%
+\contentsline {section}{\numberline {6}Decisions for you}{4}{section.6}%

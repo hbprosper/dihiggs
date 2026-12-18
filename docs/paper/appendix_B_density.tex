@@ -16,15 +16,16 @@ it is compared with POWHEG through bin integrals. This appendix describes only w
 
 The 23 coefficient functions are densities in $m_{hh}$, given by
 \begin{equation}
-  a_i(m) = \phi(m)\,P_i(z)\,e^{Q_i(z)}, \qquad z = 2\sqrt{\frac{m - 2m_h}{1455~\text{GeV} - 2m_h}} - 1 ,
+  a_i(m) = \phi(m)\,P_i(z)\,e^{Q_i(z)}, \qquad z = 2\sqrt{\frac{m - 255~\text{GeV}}{1200~\text{GeV}}} - 1 ,
   \label{eq:B:net}
 \end{equation}
 with the threshold factor $\phi$ of eq.~(\ref{eq:A:spline}). $P$ is a fully connected network with one input, six
 hidden layers of 25 units and 23 outputs, with SiLU activations, $x/(1 + e^{-x})$~\cite{Elfwing:2018,Hendrycks:2016},
 and a $\tanh$ on the outputs; $Q$ is a single linear layer. The factor $e^{Q_i}$ sets the overall size of each
 function, which differs by orders of magnitude between functions, and $P_i \in (-1,1)$ its shape and sign. The
-network has 3,944 parameters. Two choices matter. The input $z$, like the spline breakpoints of
-appendix~\ref{app:A}, gives the region 255--435~GeV, where the functions change fastest, a third of its range; with
+network has 3,944 parameters. Two choices matter. The input $z$ runs from $-1$ to 1 over the fitted range and is the
+variable in which the spline breakpoints of appendix~\ref{app:A} are equally spaced. It gives the region 255--435~GeV,
+where the functions change fastest, 39\% of its range; with
 an input linear in $m_{hh}$ that region occupies 12\% of the range, and a network of this size does not fit it. A
 smooth activation makes the density smooth, where ReLU activations would make each $a_i$ piecewise linear in $z$.
 
@@ -69,8 +70,8 @@ In the second stage a smoothness penalty $\lambda R$ is added to the loss, with
   \label{eq:B:penalty}
 \end{equation}
 the relative curvature of the network's part of each function (without the threshold factor), evaluated by second
-differences on 1,201 equally spaced values of $z$, the variable in which the splines of appendix~\ref{app:A} are
-uniformly spaced. The data constrain the poorly determined functions $a_{16}$--$a_{19}$ weakly, and without the penalty the
+differences on 1,201 equally spaced values of $z$ from $-1$ to 1. Since the breakpoints of appendix~\ref{app:A} are
+equally spaced in the same variable, the two models measure smoothness in the same way. The data constrain the poorly determined functions $a_{16}$--$a_{19}$ weakly, and without the penalty the
 network fills that freedom with small-scale oscillations: their curvature was 10 to 300 times that of the smooth model's.
 With $\lambda = 10^{-6}$ it falls to the level of the smooth model's, the curvature of $a_1$--$a_{15}$ is unchanged, and the
 accuracy improves slightly; larger values make the network smoother than the smooth model and, at $\lambda = 10^{-4}$, less
@@ -89,7 +90,7 @@ accurate.
 \midrule
 smooth model (appendix~\ref{app:A}) & 1.559 & 1.100 & 1.075 \\
 free fit (benchmark)                & 1.559 & 1.105 & 1.075 \\
-neural-network density model        & 1.604 & 1.102 & 1.073 \\
+neural-network density model        & 1.598 & 1.100 & 1.074 \\
 \bottomrule
 \end{tabular}
 \caption{Accuracy of the two models on the 1,000 test spectra (cf.\ table~\ref{tab:A:accuracy}).}
@@ -105,9 +106,9 @@ neural-network density model        & 1.604 & 1.102 & 1.073 \\
  & \multicolumn{3}{c}{s.d.\ of the pull} & & $\langle z^2\rangle$ by fifth of cancellation\\
 model-error term & all & 255--555 & $>555$ GeV & $|z|<2$ & (strongest \dots\ weakest)\\
 \midrule
-none                                      & 1.104 & 1.266 & 1.044 & 93.9\% & 1.83, 1.13, 1.07, 1.05, 1.01\\
-its own $\varepsilon(m)$                  & 1.007 & 1.015 & 1.005 & 95.4\% & 1.00, 0.99, 1.04, 1.04, 1.00\\
-the smooth model's $\varepsilon(m)$       & 1.006 & 1.011 & 1.004 & 95.4\% & 0.99, 0.99, 1.03, 1.04, 1.00\\
+none                                      & 1.102 & 1.264 & 1.043 & 94.0\% & 1.82, 1.14, 1.06, 1.05, 1.00\\
+its own $\varepsilon(m)$                  & 1.009 & 1.015 & 1.007 & 95.3\% & 1.02, 1.00, 1.04, 1.04, 1.00\\
+the smooth model's $\varepsilon(m)$       & 1.005 & 1.010 & 1.003 & 95.4\% & 0.99, 0.99, 1.03, 1.04, 1.00\\
 \bottomrule
 \end{tabular}
 \caption{Calibration of the neural-network density model on the test spectra (cf.\ table~\ref{tab:A:calibration}).}
@@ -128,7 +129,7 @@ neural-network density model.}
 \paragraph{Calibration and the model-error term.} The network has no fit uncertainty of its own; its pulls are computed with the
 Poisson noise and a model-error term of the form~(\ref{eq:A:syst}), with $A_{ki}$ from the network and $\varepsilon(m)$
 determined on the held-out bins exactly as in appendix~\ref{app:A:syst}. Its $\varepsilon(m)$ agrees with the smooth model's
-over the whole range (0.070\% and 0.073\% at 262~GeV; 0.275\% and 0.283\% at 600~GeV; 2.9\% for both at 1.45~TeV), and with
+to within 10\% over the whole range (0.073\% for both at 262~GeV; 0.258\% and 0.283\% at 600~GeV; 2.9\% for both at 1.45~TeV), and with
 either the pulls are calibrated at every degree of cancellation (table~\ref{tab:B:calibration}, figure~\ref{fig:B:calibration}).
 Two models built in entirely different ways need the same model-error term: it is a property of the POWHEG spectra, not of
 either model.
@@ -143,15 +144,15 @@ either model.
 
 \paragraph{The density.} The two models can be compared at any $m_{hh}$, not only through bin integrals. On a 0.5~GeV grid from
 255 to 1455~GeV, at the 1,000 test points, the network's $d\sigma/dm_{hh}$ differs from the smooth model's by a median of 0.31\%
-(0.19\% below 555~GeV), and equally at the bin centres and between them (0.32\% each); 90\% of the differences lie within the
+(0.16\% below 555~GeV), and equally at the bin centres and between them (0.31\% each); 91\% of the differences lie within the
 smooth model's total $\pm1\sigma$ (fit uncertainty and model-error term) and 97\% within $\pm2\sigma$.
-Just above threshold the agreement is weaker. Below 350~GeV the median difference is 0.38\%, comparable to the smooth
-model's total uncertainty there (a median 0.59\% of the density), and 89\% of the differences lie within $\pm2\sigma$.
+Just above threshold the agreement is weaker. Below 350~GeV the median difference is 0.34\%, comparable to the smooth
+model's total uncertainty there (a median 0.59\% of the density), and 90\% of the differences lie within $\pm2\sigma$.
 There the differences oscillate on the scale of the bin width while the bin integrals agree (figure~\ref{fig:B:density}):
 the data determine the bin integrals but not the shape of the density on scales finer than a bin, and each model fills
 in that shape according to its own smoothness. On such scales just above threshold, the difference between the two
-models is a better measure of the uncertainty of the density than the smooth model's band. The coefficient functions agree with those of the smooth model to 0.1--0.3\%
-of their size for $a_1$--$a_{15}$ and 1.1--1.3\% for $a_{20}$--$a_{23}$; the poorly determined $a_{16}$--$a_{19}$ differ by 2--6\%, well
+models is a better measure of the uncertainty of the density than the smooth model's band. The coefficient functions agree with those of the smooth model to 0.04--0.15\%
+of their size for $a_1$--$a_{15}$ and 0.9--1.3\% for $a_{20}$--$a_{23}$; the poorly determined $a_{16}$--$a_{19}$ differ by 2--7\%, well
 within the smooth model's own uncertainties for them (figure~\ref{fig:B:coefficients}).
 
 \begin{figure}[!htbp]
@@ -176,8 +177,9 @@ predict the split equally well.
 \label{fig:B:merged}
 \end{figure}
 
-\paragraph{Below the fitted range.} Summed over the test spectra, the network predicts the unused bin 240--255~GeV 7\% high. (The
-smooth model is defined only on the fitted range.)
+\paragraph{Below the fitted range.} Summed over the test spectra, the network predicts the unused bin 240--255~GeV 10\% high. Below 255~GeV its input is
+held at $z = -1$, so this prediction is the extrapolation by the threshold factor alone. (The smooth model is defined only on
+the fitted range.)
 
 \paragraph{Limitations.} The network is a single fit: it has no fit uncertainty of its own, which an ensemble of networks trained
 from different random initial values would provide. Below 555~GeV its accuracy is slightly below that of the smooth model. For these

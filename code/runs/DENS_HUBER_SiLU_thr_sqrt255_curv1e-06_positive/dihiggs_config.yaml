@@ -1,0 +1,44 @@
+name: dihiggs
+file:
+  losses: runs/DENS_HUBER_SiLU_thr_sqrt255_curv1e-06_positive/dihiggs_losses.csv
+  params: runs/DENS_HUBER_SiLU_thr_sqrt255_curv1e-06_positive/dihiggs_params.pth
+  init_params: runs/DENS_HUBER_SiLU_thr_sqrt255_curv1e-06_positive/dihiggs_init_params.pth
+  plots: runs/DENS_HUBER_SiLU_thr_sqrt255_curv1e-06_positive/dihiggs_plots.png
+  config: runs/DENS_HUBER_SiLU_thr_sqrt255_curv1e-06_positive/dihiggs_config.yaml
+model_name: heftnet
+features:
+- mhh
+- klambda
+- CT
+- CTT
+- CGGH
+- CGGHH
+target: sigma
+model: density
+activation: nn.SiLU
+density:
+  threshold: true
+  n_nodes: 8
+  input_map: sqrt255
+traindata_sha256: af0b220986b01474216e6cecaa236cb5b2aabe5a6c5e818520314b28e59e7d68
+loss: HUBER
+huber:
+  delta: 2.0
+  warmup: 0.05
+  curvature: 1.0e-06
+  variance: data during the warm-up, then model
+positivity: true
+lambda: 1.0
+loss_scale: 0.01184034626930945
+N_eff: 38023.64035688936
+batch_size: 2048
+train_size: 274152
+test_size: 38076
+val_size: 5078
+monitor_step: 100
+frac: 0.015
+n_steps: 4
+n_iterations: 200000
+n_iters_per_step: 50000
+base_lr: 0.002
+gamma: 0.5

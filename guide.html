@@ -275,7 +275,7 @@ sigma, sd = model.spectrum(theta)
         <div>
           <p><span class="chip check">cross-check</span> <a href="https://github.com/hbprosper/dihiggs/blob/main/code/heft_train.ipynb">heft_train.ipynb</a>, then <a href="https://github.com/hbprosper/dihiggs/blob/main/code/heft_finetune.ipynb">heft_finetune.ipynb</a></p>
           <p>Trains the density network with an L1 loss (<code>MODEL = 'density'</code>; use a GPU), then fine-tunes it (<code>DELTAS = [2]</code>, <code>CURV_LAMBDAS = [1e-6]</code>; about a minute on a GPU).</p>
-          <p class="out">Writes <span class="path">runs/DENS_L1_SiLU_thr/</span>, then <span class="path">runs/FTD_SiLU_huber_d2_pearson_curv1e-06/</span>.</p>
+          <p class="out">Writes <span class="path">runs/DENS_L1_SiLU_thr_sqrt255/</span>, then <span class="path">runs/FTD_SiLU_huber_d2_pearson_curv1e-06_sqrt255/</span> (input <code>INPUT_MAP = 'sqrt255'</code>, the default).</p>
         </div>
       </div>
     </div></li>
@@ -371,8 +371,10 @@ sigma, sd = model.spectrum(theta)
     <tbody>
       <tr><td class="path">SMOOTH_J38</td><td>yes</td><td>The smooth model: 38 splines per function on 255&ndash;1455&nbsp;GeV (<span class="path">smooth_model.npz</span>)</td></tr>
       <tr><td class="path">SMOOTH_J40</td><td>yes</td><td>The previous smooth model (40 splines on 250&ndash;1500&nbsp;GeV, before 14 December 2026); still the truth of <span class="path">code/density_ablation.py</span></td></tr>
-      <tr><td class="path">DENS_L1_SiLU_thr</td><td>yes</td><td>Density network after L1 training: SiLU activation, threshold factor</td></tr>
-      <tr><td class="path">FTD_SiLU_huber_d2_pearson_curv1e-06</td><td>yes</td><td>The featured density network: fine-tuned with Huber &delta; = 2, Poisson variances from the model, smoothness &lambda; = 10<sup>&minus;6</sup></td></tr>
+      <tr><td class="path">DENS_L1_SiLU_thr_sqrt255</td><td>yes</td><td>Density network after L1 training: SiLU activation, threshold factor, input z = 2&radic;((m&minus;255)/1200)&minus;1</td></tr>
+      <tr><td class="path">FTD_SiLU_huber_d2_pearson_curv1e-06_sqrt255</td><td>yes</td><td>The featured density network (since 18 December 2026): fine-tuned with Huber &delta; = 2, Poisson variances from the model, smoothness &lambda; = 10<sup>&minus;6</sup></td></tr>
+      <tr><td class="path">DENS_L1_SiLU_thr, FTD_SiLU_huber_d2_pearson_curv1e-06</td><td>yes</td><td>The previous pair, with input z = 2&radic;((m&minus;250)/1205)&minus;1</td></tr>
+      <tr><td class="path">DENS_HUBER_SiLU_thr_sqrt255_curv1e-06_positive</td><td>yes</td><td>One-stage Huber training (tried 18 December 2026, not adopted)</td></tr>
       <tr><td class="path">L1Loss, FT_huber_d*, ENS_*, LAPLACE_*, BNN_poisson_full</td><td>yes</td><td>The original networks, their ensembles, the Laplace mixture and the Bayesian network</td></tr>
     </tbody>
   </table>

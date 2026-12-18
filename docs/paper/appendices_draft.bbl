@@ -1,0 +1,123 @@
+\begin{thebibliography}{18}
+\providecommand{\natexlab}[1]{#1}
+\providecommand{\url}[1]{\texttt{#1}}
+\expandafter\ifx\csname urlstyle\endcsname\relax
+  \providecommand{\doi}[1]{doi: #1}\else
+  \providecommand{\doi}{doi: \begingroup \urlstyle{rm}\Url}\fi
+
+\bibitem[Buchalla et~al.(2018)Buchalla, Capozi, Celis, Heinrich, and
+  Scyboz]{Buchalla:2018rrb}
+G.~Buchalla, M.~Capozi, A.~Celis, G.~Heinrich, and L.~Scyboz.
+\newblock {Higgs boson pair production in non-linear Effective Field Theory
+  with full $m_t$-dependence at NLO QCD}.
+\newblock \emph{JHEP}, 09:\penalty0 057, 2018.
+\newblock \doi{10.1007/JHEP09(2018)057}.
+\newblock [Erratum: JHEP 06, 094 (2025)].
+
+\bibitem[Alasfar et~al.(2024)]{Alasfar:2023xpc}
+Lina Alasfar et~al.
+\newblock {Effective Field Theory descriptions of Higgs boson pair production}.
+\newblock \emph{SciPost Phys. Comm. Rep.}, 2024:\penalty0 2, 2024.
+\newblock \doi{10.21468/SciPostPhysCommRep.2}.
+
+\bibitem[de~Boor(1978)]{deBoor:1978}
+Carl de~Boor.
+\newblock \emph{{A Practical Guide to Splines}}.
+\newblock Springer, New York, 1978.
+\newblock \doi{10.1007/978-1-4612-6333-3}.
+
+\bibitem[Baker and Cousins(1984)]{Baker:1983tu}
+Steve Baker and Robert~D. Cousins.
+\newblock {Clarification of the Use of Chi Square and Likelihood Functions in
+  Fits to Histograms}.
+\newblock \emph{Nucl. Instrum. Meth.}, 221:\penalty0 437--442, 1984.
+\newblock \doi{10.1016/0167-5087(84)90016-4}.
+
+\bibitem[Green(1984)]{Green:1984}
+P.~J. Green.
+\newblock {Iteratively Reweighted Least Squares for Maximum Likelihood
+  Estimation, and Some Robust and Resistant Alternatives}.
+\newblock \emph{J. R. Stat. Soc. B}, 46\penalty0 (2):\penalty0 149--170, 1984.
+\newblock \doi{10.1111/j.2517-6161.1984.tb01288.x}.
+
+\bibitem[Eilers and Marx(1996)]{Eilers:1996}
+Paul H.~C. Eilers and Brian~D. Marx.
+\newblock {Flexible smoothing with B-splines and penalties}.
+\newblock \emph{Statist. Sci.}, 11\penalty0 (2):\penalty0 89--121, 1996.
+\newblock \doi{10.1214/ss/1038425655}.
+
+\bibitem[MacKay(1992)]{MacKay:1992}
+David J.~C. MacKay.
+\newblock {Bayesian Interpolation}.
+\newblock \emph{Neural Comput.}, 4\penalty0 (3):\penalty0 415--447, 1992.
+\newblock \doi{10.1162/neco.1992.4.3.415}.
+
+\bibitem[James and Roos(1975)]{James:1975dr}
+F.~James and M.~Roos.
+\newblock {Minuit: A System for Function Minimization and Analysis of the
+  Parameter Errors and Correlations}.
+\newblock \emph{Comput. Phys. Commun.}, 10:\penalty0 343--367, 1975.
+\newblock \doi{10.1016/0010-4655(75)90039-9}.
+
+\bibitem[Dembinski et~al.(2020)Dembinski, Ongmongkolkul, et~al.]{iminuit}
+Hans Dembinski, Piti Ongmongkolkul, et~al.
+\newblock {scikit-hep/iminuit}.
+\newblock Zenodo, 2020.
+\newblock URL \url{https://doi.org/10.5281/zenodo.3949207}.
+
+\bibitem[Wilks(1938)]{Wilks:1938}
+S.~S. Wilks.
+\newblock {The Large-Sample Distribution of the Likelihood Ratio for Testing
+  Composite Hypotheses}.
+\newblock \emph{Ann. Math. Statist.}, 9\penalty0 (1):\penalty0 60--62, 1938.
+\newblock \doi{10.1214/aoms/1177732360}.
+
+\bibitem[Navas et~al.(2024)]{PDG:2024}
+S.~Navas et~al.
+\newblock {Review of Particle Physics}.
+\newblock \emph{Phys. Rev. D}, 110\penalty0 (3):\penalty0 030001, 2024.
+\newblock \doi{10.1103/PhysRevD.110.030001}.
+
+\bibitem[Kennedy and O'Hagan(2001)]{Kennedy:2001}
+Marc~C. Kennedy and Anthony O'Hagan.
+\newblock {Bayesian Calibration of Computer Models}.
+\newblock \emph{J. R. Stat. Soc. B}, 63\penalty0 (3):\penalty0 425--464, 2001.
+\newblock \doi{10.1111/1467-9868.00294}.
+
+\bibitem[Bhat et~al.(2026)Bhat, De~Filippis, Johnson, Prosper, and
+  Starnes]{dihiggs:github}
+P.~Bhat, N.~De~Filippis, K.~F. Johnson, H.~B. Prosper, and R.~Starnes.
+\newblock {dihiggs: models of the HEFT di-Higgs mass spectrum}.
+\newblock \url{https://github.com/hbprosper/dihiggs}, 2026.
+
+\bibitem[Elfwing et~al.(2018)Elfwing, Uchibe, and Doya]{Elfwing:2018}
+Stefan Elfwing, Eiji Uchibe, and Kenji Doya.
+\newblock {Sigmoid-weighted linear units for neural network function
+  approximation in reinforcement learning}.
+\newblock \emph{Neural Netw.}, 107:\penalty0 3--11, 2018.
+\newblock \doi{10.1016/j.neunet.2017.12.012}.
+
+\bibitem[Hendrycks and Gimpel(2016)]{Hendrycks:2016}
+Dan Hendrycks and Kevin Gimpel.
+\newblock {Gaussian Error Linear Units (GELUs)}.
+\newblock 6 2016.
+
+\bibitem[Golub and Welsch(1969)]{Golub:1969}
+Gene~H. Golub and John~H. Welsch.
+\newblock {Calculation of Gauss quadrature rules}.
+\newblock \emph{Math. Comp.}, 23\penalty0 (106):\penalty0 221--230, 1969.
+\newblock \doi{10.1090/S0025-5718-69-99647-1}.
+
+\bibitem[Kingma and Ba(2014)]{Kingma:2014vow}
+Diederik~P. Kingma and Jimmy Ba.
+\newblock {Adam: A Method for Stochastic Optimization}.
+\newblock In \emph{{International Conference on Learning Representations}}, 12
+  2014.
+
+\bibitem[Huber(1964)]{Huber:1964}
+Peter~J. Huber.
+\newblock {Robust Estimation of a Location Parameter}.
+\newblock \emph{Ann. Math. Statist.}, 35\penalty0 (1):\penalty0 73--101, 1964.
+\newblock \doi{10.1214/aoms/1177703732}.
+
+\end{thebibliography}

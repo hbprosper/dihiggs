@@ -1,0 +1,48 @@
+This is BibTeX, Version 0.99d (TeX Live 2022/dev/Debian)
+Capacity: max_strings=200000, hash_size=200000, hash_prime=170003
+The top-level auxiliary file: appendices_draft.aux
+The style file: unsrtnat.bst
+Database file #1: dihiggs.bib
+Warning--empty journal in Hendrycks:2016
+You've used 18 entries,
+            2481 wiz_defined-function locations,
+            694 strings with 7417 characters,
+and the built_in function-call counts, 6616 in all, are:
+= -- 602
+> -- 278
+< -- 14
++ -- 114
+- -- 78
+* -- 488
+:= -- 1058
+add.period$ -- 70
+call.type$ -- 18
+change.case$ -- 35
+chr.to.int$ -- 18
+cite$ -- 19
+duplicate$ -- 334
+empty$ -- 628
+format.name$ -- 112
+if$ -- 1407
+int.to.chr$ -- 1
+int.to.str$ -- 19
+missing$ -- 17
+newline$ -- 114
+num.names$ -- 54
+pop$ -- 134
+preamble$ -- 1
+purify$ -- 18
+quote$ -- 0
+skip$ -- 201
+stack$ -- 0
+substring$ -- 295
+swap$ -- 38
+text.length$ -- 0
+text.prefix$ -- 0
+top$ -- 0
+type$ -- 123
+warning$ -- 1
+while$ -- 59
+width$ -- 0
+write$ -- 268
+(There was 1 warning)

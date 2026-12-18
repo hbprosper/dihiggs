@@ -50,12 +50,22 @@
 \large Evaluated as the smooth model was, on the 1,000 test spectra}
 \author{P.~Bhat (Fermilab), N.~De~Filippis (Politecnico di Bari),\\
 K.F.~Johnson, H.B.~Prosper, R.~Starnes (Florida State University)}
-\date{5 November 2026 (updated with the smoothness penalty)}
+\date{5 November 2026 (updated with the smoothness penalty; 18 December 2026: input from 255~GeV)}
 
 \begin{document}
 \maketitle
 
-\begin{keyidea}[In brief]
+\begin{keyidea}[Update, 18 December 2026]
+The featured network is now trained with the input $z = 2\sqrt{(m - 255)/1200} - 1$, from $-1$ at 255~GeV to 1 at
+1455~GeV: the fitted range, and the variable in which the smooth model's knots are uniform (since 14 December). It is
+\file{runs/FTD_SiLU_huber_d2_pearson_curv1e-06_sqrt255}, fine-tuned (Huber $\delta = 2$, $\lambda = 10^{-6}$) from
+\file{runs/DENS_L1_SiLU_thr_sqrt255}; the recipe is otherwise unchanged. It is as good as the previous featured network
+on every measure, and closer to the smooth model's $a_1$--$a_{15}$ (\cref{sec:update}). A one-stage training with the
+Huber loss from the start was tried and not adopted. Sections 1--6 below describe the runs of 5 November, with
+$z = 2\sqrt{(m - 250)/1205} - 1$.
+\end{keyidea}
+
+\begin{keyidea}[In brief (5 November 2026)]
 \begin{enumerate}
   \item \textbf{Smoothness penalty.} The fine-tuned network's poorly determined functions
     $a_{16}$--$a_{19}$ wiggled: their curvature was 10--300 times the smooth model's. A weak penalty
@@ -313,16 +323,76 @@ Both over-predict the bin by about 7\%, by the same amount: the shape just above
 255~GeV, is extrapolated the same way.
 
 % ===========================================================================
+\section{Update, 18 December 2026: the input from 255~GeV}
+\label{sec:update}
+
+Since 14 December the smooth model's splines are defined on the fitted range, 255--1455~GeV, with breakpoints uniform
+in $\sqrt{m - 255}$. To tell one story, the network's input was changed to the same variable,
+$z = 2\sqrt{(m - 255)/1200} - 1$ (\code{input\_map='sqrt255'}), and the smoothness penalty is now evaluated on 1,201
+points uniform in this $z$ from $-1$ to 1. Two trainings were compared (\file{docs/density/single_stage_plan.pdf}):
+\begin{itemize}
+  \item[\textbf{A}] one stage: the Huber loss of the pulls ($\delta = 2$) from the start, for 200,000 iterations, with
+    the smoothness penalty ($\lambda = 10^{-6}$) and the positivity penalty, the noise variance from the data for the
+    first 5\% of the iterations and from the model afterwards (\file{runs/DENS_HUBER_SiLU_thr_sqrt255_curv1e-06_positive});
+  \item[\textbf{B}] the two stages of the featured network, with only the input changed
+    (\file{runs/DENS_L1_SiLU_thr_sqrt255}, then \file{runs/FTD_SiLU_huber_d2_pearson_curv1e-06_sqrt255}).
+\end{itemize}
+
+\begin{table}[h]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lcccc}
+\toprule
+ & smooth & \multicolumn{2}{c}{two stages} & one stage \\
+ & model & $z$ from 250 & \textbf{$z$ from 255 (B)} & $z$ from 255 (A) \\
+\midrule
+$-2\ln\lambda$/bin: 255--555, $>555$, median & 1.559, 1.100, 1.075 & 1.604, 1.102, 1.073 & \textbf{1.598, 1.100, 1.074} & 2.443, 1.127, 1.116\\
+predictions $\le 0$ (of 80,000) & 0 & 1 & 1 & 18\\
+$\varepsilon$ (\%) at 262, 600, 1447~GeV & 0.073, 0.283, 2.94 & 0.070, 0.275, 2.89 & 0.073, 0.258, 2.89 & 0.101, 0.318, 2.41\\
+s.d.\ of the pull, own $\varepsilon$ & 1.006 & 1.007 & 1.009 & 1.008\\
+density: median $|$rel.\ diff.$|$ & -- & 0.32\% & 0.31\% & 0.70\%\\
+\quad below 555~GeV & -- & 0.19\% & 0.16\% & 0.42\%\\
+\quad within smooth's $\pm1\sigma$ / $\pm2\sigma$ & -- & 90\% / 97\% & 91\% / 97\% & 71\% / 90\%\\
+$a_i$: r.m.s.\ diff./$\max|a_i|$, $a_{1\text{--}15}$ & -- & 0.08--0.34\% & 0.04--0.15\% & --\\
+\quad $a_{16\text{--}19}$ / $a_{20\text{--}23}$ & -- & 2.1--6.2 / 1.1--1.3\% & 2.2--6.9 / 0.9--1.3\% & --\\
+240--255~GeV bin, obs./pred. & -- & 0.936 & 0.898 & 0.997\\
+validation loss (Huber) & -- & 0.555 & 0.554 & 0.586\\
+\bottomrule
+\end{tabular}
+\caption{The new input against the previous featured network, on the 1,000 test spectra. The $a_i$ are compared on a
+1~GeV grid from 255 to 1455~GeV. The smooth model's 240--255~GeV prediction is not defined (its splines start at 255~GeV).}
+\label{tab:update}
+\end{table}
+
+\paragraph{The input from 255~GeV (B)} changes nothing of substance: accuracy, calibration and the agreement of the
+densities are those of the previous featured network, and the well-determined functions $a_1$--$a_{15}$ are twice as
+close to the smooth model's. Just above threshold the network now follows the smooth model more closely: on 255--270~GeV
+the r.m.s.\ difference of $a_1$--$a_{15}$, in units of the smooth model's fit uncertainty, falls from 1.7 to 0.6, and the
+slope of $a_i/\phi$ at 255~GeV is that of the smooth model (a median $8.9\times10^{-5}$ against $9.0\times10^{-5}$~pb/GeV$^2$;
+$1.4\times10^{-5}$ before). A part of the network linear in $z$ is proportional to $\sqrt{m - 255}$, with an infinite slope
+at 255~GeV; this causes no harm. Below 255~GeV the input is held at $z = -1$, so the prediction for the unused
+240--255~GeV bin is an extrapolation by the threshold factor alone; it is 10\% high, against 7\% before.
+
+\paragraph{One stage (A)} is clearly worse: $-2\ln\lambda = 2.44$ below 555~GeV, a density twice as far from the smooth
+model's, and $a_{16}$--$a_{19}$ far from it below 350~GeV. At the learning rate $2\times10^{-3}$ the loss swung between
+about $10^2$ and $10^4$ for the first $\sim$60,000 iterations: while the predictions are poor, the rows with the smallest
+noise variances dominate the gradient. The L1 stage is what makes the two-stage recipe robust: it finds the right
+region of parameter space without being driven by the pulls.
+
+% ===========================================================================
 \section{Conclusions and next steps}
 
 \begin{itemize}
   \item With a weak smoothness penalty, the density network reaches the same floor as the smooth model, needs the
     same model-error term, and agrees with it as a density to a few tenths of a per cent, between bin centres as
     well as at them, with no wiggles. It is a genuine, independent cross-check of the paper's primary model.
-  \item Near threshold it is slightly less accurate than the smooth model (1.604 against 1.566). These are single
-    seeds.
-  \item \textbf{Recommended settings}: Huber $\delta = 2$, $\lambda = 10^{-6}$ (\code{CURV\_LAMBDAS = [1e-6]} in
-    \file{heft_finetune.ipynb}).
+  \item Near threshold it is slightly less accurate than the smooth model (1.598 against 1.559 for the featured network
+    of 18 December). These are single seeds.
+  \item \textbf{Recommended settings}: input $z$ from 255~GeV (\code{INPUT\_MAP = 'sqrt255'}); L1 in
+    \file{heft_train.ipynb}, then Huber $\delta = 2$, $\lambda = 10^{-6}$ (\code{CURV\_LAMBDAS = [1e-6]} in
+    \file{heft_finetune.ipynb}). The featured network is \file{runs/FTD_SiLU_huber_d2_pearson_curv1e-06_sqrt255}
+    (18 December 2026).
   \item \textbf{Next, when wanted}: a seeds ensemble of this configuration on the 5090 (fit uncertainty, spread between
     centres); the merged-bin test.
 \end{itemize}

@@ -25,7 +25,7 @@ from scipy.optimize import brentq
 
 __file__ = os.path.abspath(__file__)
 exec(open(os.path.join(os.path.dirname(__file__), 'smooth_common.py')).read())
-NET_RUN = 'FTD_SiLU_huber_d2_pearson_curv1e-06'
+NET_RUN = 'FTD_SiLU_huber_d2_pearson_curv1e-06_sqrt255'   # the featured density network (z from 255 GeV; Dec 18 2026)
 plt.rcParams.update({"text.usetex": shutil.which('latex') is not None, "font.family": "serif", "font.size": 10,
                      'xtick.direction': 'in', 'ytick.direction': 'in', 'xtick.top': True, 'ytick.right': True})
 BLUE, RED, GREEN, GREY = '#1B4F8A', '#C0392B', '#2E933C', 'gray'
