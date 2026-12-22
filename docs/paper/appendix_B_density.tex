@@ -1,14 +1,14 @@
 % ============================================================================
-% Appendix B: a neural-network model of the density, as an independent model
+% Appendix B: a neural network model of the density, as an independent model
 % of the same quantity as appendix A. To be \input after appendix A.
 % Figures: fig_B_*.pdf (docs/paper/figs_appendices.py, merged_test.py).
 % ============================================================================
-\section{A neural-network model of the density}
+\section{A neural network model of the density}
 \label{app:B}
 
 To test whether the results of appendix~\ref{app:A} depend on the choice of splines and prior, we built a second
 model of the same 23 coefficient functions in an entirely different way, as a neural network. It uses the same
-form~(\ref{eq:A:form}), the same data, the same measures of accuracy and calibration, and, like the smooth model,
+form~(\ref{eq:A:form}), the same data, the same measures of accuracy and calibration, and, like the B-spline model,
 it is compared with POWHEG through bin integrals. This appendix describes only what differs.
 
 \subsection{The network}
@@ -32,7 +32,7 @@ smooth activation makes the density smooth, where ReLU activations would make ea
 \subsection{Bin integrals by Gauss--Legendre quadrature}
 \label{app:B:quadrature}
 
-As for the smooth model, the prediction for bin $k$ is the integral of the density over the bin,
+As for the B-spline model, the prediction for bin $k$ is the integral of the density over the bin,
 $f_k(\theta) = \sum_i C_i(\theta)A_{ki}$ with $A_{ki} = \int_{\text{bin }k}a_i\,dm$. We compute $A_{ki}$ at every
 training iteration by Gauss--Legendre quadrature with $n = 8$ nodes per bin,
 \begin{equation}
@@ -56,25 +56,25 @@ row $k$ of the table $A_{ki}$.
 The network is trained on the bins used for fitting in appendix~\ref{app:A:data}, apart from a small validation set, in two
 stages, each a fixed number of iterations of the Adam optimiser~\cite{Kingma:2014vow}.
 \begin{enumerate}
-  \item The absolute difference $|t - f|$, averaged over mini-batches of 2,048 rows, for 200,000 iterations, with a
+  \item The absolute difference $|\sigma - f|$, averaged over mini-batches of 2,048 rows, for 200,000 iterations, with a
     learning rate of $2\times10^{-3}$ halved every 50,000 iterations.
-  \item The Huber function~\cite{Huber:1964} (with threshold 2) of the pulls $(f - t)/s$, averaged over all training
-    rows, for 5,000 iterations, with a learning rate of $10^{-4}$ halved every 1,250 iterations. The variance $s^2$ is
+  \item The Huber function~\cite{Huber:1964} (with threshold 2) of $Z = (\sigma - f)/\sqrt{qf}$, averaged over all training
+    rows, for 5,000 iterations, with a learning rate of $10^{-4}$ halved every 1,250 iterations. The variance $qf$ is
     the Poisson variance of the network's own prediction, held fixed within each iteration, so that, as in
     appendix~\ref{app:A:fit}, the fit is not biased low. The parameters with the lowest loss on a small validation set
     are kept.
 \end{enumerate}
-In the second stage a smoothness penalty $\lambda R$ is added to the loss, with
+In the second stage a smoothness penalty $\lambda K$ is added to the loss, with
 \begin{equation}
-  R = \frac{1}{23}\sum_{i=1}^{23}\frac{\sum_j \big(g_i''(z_j)\big)^2}{\sum_j g_i(z_j)^2}, \qquad g_i = P_i\,e^{Q_i},
+  K = \frac{1}{23}\sum_{i=1}^{23}\frac{\sum_j \big(g_i''(z_j)\big)^2}{\sum_j g_i(z_j)^2}, \qquad g_i = P_i\,e^{Q_i},
   \label{eq:B:penalty}
 \end{equation}
 the relative curvature of the network's part of each function (without the threshold factor), evaluated by second
 differences on 1,201 equally spaced values of $z$ from $-1$ to 1. Since the breakpoints of appendix~\ref{app:A} are
 equally spaced in the same variable, the two models measure smoothness in the same way. The data constrain the poorly determined functions $a_{16}$--$a_{19}$ weakly, and without the penalty the
-network fills that freedom with small-scale oscillations: their curvature was 10 to 300 times that of the smooth model's.
-With $\lambda = 10^{-6}$ it falls to the level of the smooth model's, the curvature of $a_1$--$a_{15}$ is unchanged, and the
-accuracy improves slightly; larger values make the network smoother than the smooth model and, at $\lambda = 10^{-4}$, less
+network fills that freedom with small-scale oscillations: their curvature was 10 to 300 times that of the B-spline model's.
+With $\lambda = 10^{-6}$ it falls to the level of the B-spline model's, the curvature of $a_1$--$a_{15}$ is unchanged, and the
+accuracy improves slightly; larger values make the network smoother than the B-spline model and, at $\lambda = 10^{-4}$, less
 accurate.
 
 \subsection{Results}
@@ -85,12 +85,12 @@ accurate.
 \small
 \begin{tabular}{lccc}
 \toprule
- & \multicolumn{2}{c}{mean $-2\ln\lambda$ per bin} & median \\
+ & \multicolumn{2}{c}{$\langle Z^2\rangle$} & median \\
  & 255--555 GeV & $>555$ GeV & per spectrum \\
 \midrule
-smooth model (appendix~\ref{app:A}) & 1.559 & 1.100 & 1.075 \\
-free fit (benchmark)                & 1.559 & 1.105 & 1.075 \\
-neural-network density model        & 1.598 & 1.100 & 1.074 \\
+B-spline model (appendix~\ref{app:A}) & 1.535 & 1.094 & 1.068 \\
+free fit (benchmark)                & 1.535 & 1.101 & 1.066 \\
+neural network model        & 1.598 & 1.088 & 1.072 \\
 \bottomrule
 \end{tabular}
 \caption{Accuracy of the two models on the 1,000 test spectra (cf.\ table~\ref{tab:A:accuracy}).}
@@ -103,34 +103,37 @@ neural-network density model        & 1.598 & 1.100 & 1.074 \\
 \setlength{\tabcolsep}{5pt}
 \begin{tabular}{lccccc}
 \toprule
- & \multicolumn{3}{c}{s.d.\ of the pull} & & $\langle z^2\rangle$ by fifth of cancellation\\
-model-error term & all & 255--555 & $>555$ GeV & $|z|<2$ & (strongest \dots\ weakest)\\
+ & \multicolumn{3}{c}{s.d.\ of $Z$} & & $\langle Z^2\rangle$ by fifth of cancellation\\
+model-error term & all & 255--555 & $>555$ GeV & $|Z|<2$ & (strongest \dots\ weakest)\\
 \midrule
-none                                      & 1.102 & 1.264 & 1.043 & 94.0\% & 1.82, 1.14, 1.06, 1.05, 1.00\\
+none                                      & 1.102 & 1.264 & 1.043 & 94.0\% & 1.82, 1.13, 1.07, 1.05, 1.01\\
 its own $\varepsilon(m)$                  & 1.009 & 1.015 & 1.007 & 95.3\% & 1.02, 1.00, 1.04, 1.04, 1.00\\
-the smooth model's $\varepsilon(m)$       & 1.005 & 1.010 & 1.003 & 95.4\% & 0.99, 0.99, 1.03, 1.04, 1.00\\
+the B-spline model's $\varepsilon(m)$       & 1.005 & 1.010 & 1.003 & 95.4\% & 0.99, 0.99, 1.04, 1.04, 1.00\\
 \bottomrule
 \end{tabular}
-\caption{Calibration of the neural-network density model on the test spectra (cf.\ table~\ref{tab:A:calibration}).}
+\caption{Calibration of the neural network model on the test spectra (cf.\ table~\ref{tab:A:calibration}).}
 \label{tab:B:calibration}
 \end{table}
 
-\paragraph{Accuracy.} The network is as accurate as the smooth model above 555~GeV and in the median per spectrum, and
-slightly less accurate just above threshold (table~\ref{tab:B:accuracy}, figure~\ref{fig:B:accuracy}).
+\paragraph{Accuracy.} The network is as accurate as the B-spline model above 555~GeV and in the median per spectrum, and
+slightly less accurate just above threshold (table~\ref{tab:B:accuracy}, figure~\ref{fig:B:accuracy}). Positivity of the cross
+section is not imposed in the training, and in one of the 80,000 test bins the network predicts a negative cross section: in
+the first bin, 255--270~GeV, of a spectrum in which POWHEG has 23 events, it predicts $-1.1$. This bin alone, with $Z^2 = 580$,
+raises $\langle Z^2\rangle$ below 555~GeV from 1.569 to 1.598.
 
 \begin{figure}[!htbp]
 \centering
 \includegraphics[width=0.72\textwidth]{fig_B_accuracy.pdf}
-\caption{Mean $-2\ln\lambda$ per bin on the test spectra as a function of $m_{hh}$, for the smooth model, the free fit and the
-neural-network density model.}
+\caption{$\langle Z^2\rangle$ in each bin over the test spectra as a function of $m_{hh}$, for the B-spline model, the free fit and the
+neural network model. The network's value in the first bin is dominated by its one negative prediction (see text).}
 \label{fig:B:accuracy}
 \end{figure}
 
-\paragraph{Calibration and the model-error term.} The network has no fit uncertainty of its own; its pulls are computed with the
+\paragraph{Calibration and the model-error term.} The network has no fit uncertainty of its own; $Z$ is computed with the
 Poisson noise and a model-error term of the form~(\ref{eq:A:syst}), with $A_{ki}$ from the network and $\varepsilon(m)$
-determined on the held-out bins exactly as in appendix~\ref{app:A:syst}. Its $\varepsilon(m)$ agrees with the smooth model's
+determined on the held-out bins exactly as in appendix~\ref{app:A:syst}. Its $\varepsilon(m)$ agrees with the B-spline model's
 to within 10\% over the whole range (0.073\% for both at 262~GeV; 0.258\% and 0.283\% at 600~GeV; 2.9\% for both at 1.45~TeV), and with
-either the pulls are calibrated at every degree of cancellation (table~\ref{tab:B:calibration}, figure~\ref{fig:B:calibration}).
+either, $Z$ is calibrated at every degree of cancellation (table~\ref{tab:B:calibration}, figure~\ref{fig:B:calibration}).
 Two models built in entirely different ways need the same model-error term: it is a property of the POWHEG spectra, not of
 either model.
 
@@ -138,57 +141,68 @@ either model.
 \centering
 \includegraphics[width=\textwidth]{fig_B_calibration.pdf}
 \caption{Left: the model-error coefficient $\varepsilon(m_{hh})$ of the two models, per bin (points) and in its smooth form
-(lines). Right: $\langle z^2\rangle$ of the pulls by fifth of the cancellation ratio, with and without the model-error term.}
+(lines). Right: $\langle Z^2\rangle$ by fifth of the cancellation ratio, with and without the model-error term.}
 \label{fig:B:calibration}
 \end{figure}
 
 \paragraph{The density.} The two models can be compared at any $m_{hh}$, not only through bin integrals. On a 0.5~GeV grid from
-255 to 1455~GeV, at the 1,000 test points, the network's $d\sigma/dm_{hh}$ differs from the smooth model's by a median of 0.31\%
+255 to 1455~GeV, at the 1,000 test points, the network's $d\sigma/dm_{hh}$ differs from the B-spline model's by a median of 0.31\%
 (0.16\% below 555~GeV), and equally at the bin centres and between them (0.31\% each); 91\% of the differences lie within the
-smooth model's total $\pm1\sigma$ (fit uncertainty and model-error term) and 97\% within $\pm2\sigma$.
-Just above threshold the agreement is weaker. Below 350~GeV the median difference is 0.34\%, comparable to the smooth
+B-spline model's total $\pm1\sigma$ (fit uncertainty and model-error term) and 97\% within $\pm2\sigma$.
+Just above threshold the agreement is weaker. Below 350~GeV the median difference is 0.34\%, comparable to the B-spline
 model's total uncertainty there (a median 0.59\% of the density), and 90\% of the differences lie within $\pm2\sigma$.
 There the differences oscillate on the scale of the bin width while the bin integrals agree (figure~\ref{fig:B:density}):
 the data determine the bin integrals but not the shape of the density on scales finer than a bin, and each model fills
 in that shape according to its own smoothness. On such scales just above threshold, the difference between the two
-models is a better measure of the uncertainty of the density than the smooth model's band. The coefficient functions agree with those of the smooth model to 0.04--0.15\%
-of their size for $a_1$--$a_{15}$ and 0.9--1.3\% for $a_{20}$--$a_{23}$; the poorly determined $a_{16}$--$a_{19}$ differ by 2--7\%, well
-within the smooth model's own uncertainties for them (figure~\ref{fig:B:coefficients}).
+models is a better measure of the uncertainty of the density than the B-spline model's band. The coefficient functions agree with those of the B-spline model to 0.04--0.15\%
+of their size for $a_1$--$a_{15}$ and 0.9--1.3\% for $a_{20}$--$a_{23}$; the poorly determined $a_{16}$--$a_{19}$ differ by 2--7\%, within
+twice the B-spline model's fit uncertainty over about 90\% of the range or more, but by up to 5.5 times it just above threshold
+(figures~\ref{fig:B:coefficients} and~\ref{fig:B:coefficients2}; the uncertainties are shown in figure~\ref{fig:A:coefficients}).
 
 \begin{figure}[!htbp]
 \centering
 \includegraphics[width=\textwidth]{fig_B_density.pdf}
 \caption{The density $d\sigma/dm_{hh}$ of the two models below 800~GeV for three test spectra, with POWHEG divided by the bin width.
-Lower panels: the difference between the models in units of the smooth model's total uncertainty; the ticks mark the bin
+Lower panels: the difference between the models in units of the B-spline model's total uncertainty; the ticks mark the bin
 edges.}
 \label{fig:B:density}
 \end{figure}
 
 \paragraph{Inside a bin.} Trained on the 30~GeV bins of appendix~\ref{app:A:validation} with the same procedure, the
-network predicts the split of each 30~GeV bin into its two 15~GeV halves at least as well as the smooth model
-(figure~\ref{fig:B:merged}): the $\chi^2$ per pair is 1.06 on average between 360 and 555~GeV (smooth model 1.07), and
-4.7, 2.7 and 3.3 in the first three pairs (smooth model 8.1, 4.1 and 4.5). Trained on the 15~GeV bins, the two models
+network predicts the split of each 30~GeV bin into its two 15~GeV halves at least as well as the B-spline model
+(figure~\ref{fig:B:merged}): the $\chi^2$ per pair is 1.06 on average between 360 and 555~GeV (B-spline model 1.07), and
+4.7, 2.7 and 3.3 in the first three pairs (B-spline model 8.1, 4.1 and 4.5). Trained on the 15~GeV bins, the two models
 predict the split equally well.
 
 \begin{figure}[!htbp]
 \centering
 \includegraphics[width=0.72\textwidth]{fig_B_merged.pdf}
-\caption{The merged-bin test of figure~\ref{fig:A:merged}, with the neural-network density model trained on the 30~GeV bins.}
+\caption{The merged-bin test of figure~\ref{fig:A:merged}, with the neural network model trained on the 30~GeV bins.}
 \label{fig:B:merged}
 \end{figure}
 
 \paragraph{Below the fitted range.} Summed over the test spectra, the network predicts the unused bin 240--255~GeV 10\% high. Below 255~GeV its input is
-held at $z = -1$, so this prediction is the extrapolation by the threshold factor alone. (The smooth model is defined only on
+held at $z = -1$, so this prediction is the extrapolation by the threshold factor alone. (The B-spline model is defined only on
 the fitted range.)
 
 \paragraph{Limitations.} The network is a single fit: it has no fit uncertainty of its own, which an ensemble of networks trained
-from different random initial values would provide. Below 555~GeV its accuracy is slightly below that of the smooth model. For these
-reasons the smooth model is the model of this paper, and the network an independent check of it.
+from different random initial values would provide. Below 555~GeV its accuracy is slightly below that of the B-spline model. For these
+reasons the B-spline model is the model of this paper, and the network an independent check of it.
 
 \begin{figure}[p]
 \centering
-\includegraphics[width=\textwidth]{fig_B_coefficients.pdf}
-\caption{The 23 coefficient functions of the neural-network density model (dashed) over those of the smooth model with their
-$\pm1\sigma$ bands, as in figure~\ref{fig:A:coefficients}.}
+\includegraphics[width=\textwidth]{fig_coefficients_1_6.pdf}\\[4mm]
+\includegraphics[width=\textwidth]{fig_coefficients_7_12.pdf}
+\caption{The coefficient functions $a_1$--$a_{12}$ of the B-spline model (wide lines) and of the neural network model (dashed),
+without their uncertainties.}
 \label{fig:B:coefficients}
+\end{figure}
+
+\begin{figure}[p]
+\centering
+\includegraphics[width=\textwidth]{fig_coefficients_13_18.pdf}\\[4mm]
+\includegraphics[width=\textwidth]{fig_coefficients_19_23.pdf}
+\caption{As figure~\ref{fig:B:coefficients}, for $a_{13}$--$a_{23}$. Last plot: all 23 functions of the B-spline model on one
+scale, on which $a_{16}$--$a_{23}$ are indistinguishable from zero.}
+\label{fig:B:coefficients2}
 \end{figure}

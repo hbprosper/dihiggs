@@ -1,5 +1,5 @@
 % ============================================================================
-% Appendix A: the smooth model of the m_hh spectrum and its uncertainty.
+% Appendix A: the B-spline model of the m_hh spectrum and its uncertainty.
 % To be \input after \appendix in the paper (JHEP). Figures: fig_basis.pdf,
 % fig_A_*.pdf, fig_spectra_dz.pdf (scripts in docs/paper). References:
 % appendices_refs.bib. Comments "% TODO main text" mark references to sections
@@ -118,67 +118,74 @@ $\varepsilon$ at the highest masses, where the bins hold about 20 events, varies
 \subsection{Systematic uncertainty: the model-error term}
 \label{app:A:syst}
 
-We compare each POWHEG bin $\sigma_{sk}$ with the prediction $f_{sk}$ in units of its Poisson noise,
-$\sqrt{q_sf_{sk}}$, the spread of a histogram of $n_{sk} = f_{sk}/q_s$ events. We neglect the fit uncertainty of the
-prediction, a median 2.8\% of the noise. (It is included in the numbers quoted below; neglecting it changes them
-only above 1~TeV, where it would raise $\varepsilon$, defined below, from 2.9\% to 3.3\%.) If POWHEG obeyed
-eq.~(\ref{eq:A:form}) exactly, the pulls $z = (\sigma - f)/\sqrt{qf}$ would have unit variance. They do not, and the
+We compare each POWHEG bin $\sigma_{sk}$ with the prediction $f_{sk}$ by its \emph{pull},
+the difference in units of the Poisson noise,
+\begin{equation}
+  Z = \frac{\sigma - f}{\sqrt{qf}} .
+  \label{eq:A:z}
+\end{equation}
+If the prediction is correct, the number of events $\sigma/q$ is Poisson distributed with mean $f/q$, and since the
+variance of a Poisson variable equals its mean, $\langle Z^2\rangle = 1$ exactly, whatever the number of events. We
+therefore use $\langle Z^2\rangle$ as the measure of accuracy throughout. (As in the fit, the variance is taken as
+$q\max(f,q)$, which differs from $qf$ only in the 0.3\% of bins with less than one expected event.) If POWHEG obeyed
+eq.~(\ref{eq:A:form}) exactly, $\langle Z^2\rangle$ would be 1. It is larger, and the
 excess is systematic: it arises not from statistical fluctuations but from the fact that the POWHEG spectra do not
 exactly obey eq.~(\ref{eq:A:form}). It measures the internal consistency of the simulated spectra; the
 uncertainties of the NLO prediction itself (scales, parton distributions, the top-mass scheme) are separate and are
 not included. % TODO main text: where theory uncertainties are treated
 
-\paragraph{The evidence.} The accuracy of a prediction $\mu = f/q$ for a count $n = \sigma/q$ is measured by the
-likelihood-ratio statistic
-\begin{equation}
-  -2\ln\lambda = -2\ln\frac{\mathrm{Poisson}(n;\mu)}{\mathrm{Poisson}(n;n)} = 2\left[\mu - n + n\ln\frac{n}{\mu}\right],
-  \label{eq:A:lr}
-\end{equation}
-which for a correct prediction follows, asymptotically, a $\chi^2$ distribution with one degree of
-freedom~\cite{Wilks:1938}, with mean 1; no parameter is adjusted to the test spectra. Below 555~GeV its mean
-over the test spectra is 1.56, for the smooth model and for the free fit alike (table~\ref{tab:A:accuracy}).
+\paragraph{The evidence.} Below 555~GeV $\langle Z^2\rangle = 1.53$ over the test spectra, to which no parameter is adjusted,
+for the B-spline model and for the free fit alike (table~\ref{tab:A:accuracy}).
 Since the free fit is the best any model of the form~(\ref{eq:A:form}) can do, the excess over 1 is a property
-of the spectra, not of the model. It depends on how strongly the 23 terms cancel. With the
-\emph{cancellation ratio} of a spectrum, $R_s = \sum_k \sigma_{sk}/\sum_k\sum_i|C_i(\theta_s)A_{ki}|$, where $A_{ki}$ is
-the integral of $a_i$ over bin $k$, the fifth of the test spectra with the strongest cancellation
-($R_s < 0.12$) has $\langle z^2\rangle = 1.70$, against 1.01 for the fifth with the weakest ($R_s > 0.73$). In the
+of the spectra, not of the model. It depends on how strongly the 23 terms cancel. We define the
+\emph{cancellation ratio} of bin $k$ in spectrum $s$, and that of the spectrum as a whole, as
+\begin{equation}
+  R_{sk} = \frac{\sum_{i=1}^{23}|C_i(\theta_s)A_{ki}|}{f_{sk}}, \qquad
+  R_s = \frac{\sum_k f_{sk}R_{sk}}{\sum_k f_{sk}},
+  \label{eq:A:R}
+\end{equation}
+where $A_{ki}$ is the integral of $a_i$ over bin $k$. $R_{sk}$ is 1 when all the terms have the same sign and large when
+they cancel, and $R_s$ is its average over the bins, weighted by the cross section. The fifth of the
+test spectra with the strongest cancellation
+($R_s > 8.2$) has $\langle Z^2\rangle = 1.78$, against 1.01 for the fifth with the weakest ($R_s < 1.37$). In the
 strongest-cancelling fifth the residuals of neighbouring bins are correlated (0.61 below 555~GeV), so the
 departures are smooth in $m_{hh}$; Poisson noise would give no correlation.
 
 \paragraph{The scale factor.} Following the procedure of the Particle Data Group for inconsistent
-measurements~\cite{PDG:2024}, we inflate the noise by a scale factor $S$ chosen so that the deviations match it
-on average: $z = (\sigma - f)/(S\sqrt{qf})$ with $\langle z^2\rangle = 1$. A factor that depends only on $m_{hh}$ does
+measurements~\cite{PDG:2024}, we inflate the noise by a scale factor $S$, $Z = (\sigma - f)/(S\sqrt{qf})$, chosen so that
+$\langle Z^2\rangle = 1$; eq.~(\ref{eq:A:z}) is the case $S = 1$. A factor that depends only on $m_{hh}$ does
 not suffice: it calibrates the spectra on average but not the cancelling ones (table~\ref{tab:A:calibration}).
 Its dependence on $\theta$ follows from a simple picture. Suppose that in the spectrum of run $s$ each of the 23
 terms carries a small relative error $\delta_i(m;s)$. The error of the bin, $\sum_iC_iA_{ki}\delta_i$, is then of
 order
 \begin{equation}
-  \delta_{sk} = \varepsilon(m_k)\sum_{i=1}^{23}\big|C_i(\theta_s)\,A_{ki}\big| = \frac{\varepsilon(m_k)}{R_{sk}}\,f_{sk},
-  \qquad R_{sk} = \frac{f_{sk}}{\sum_i|C_i(\theta_s)A_{ki}|},
+  \delta_{sk} = \varepsilon(m_k)\sum_{i=1}^{23}\big|C_i(\theta_s)\,A_{ki}\big| = \varepsilon(m_k)\,R_{sk}\,f_{sk},
   \label{eq:A:syst}
 \end{equation}
-for errors of typical size $\varepsilon$: the relative error $\varepsilon$ is amplified by $1/R_{sk}$ where the terms
+for errors of typical size $\varepsilon$: the relative error $\varepsilon$ is amplified by $R_{sk}$ where the terms
 cancel. (The errors must differ from run to run, since errors common to all runs would be absorbed into the
 $a_i$.) Adding $\delta_{sk}$ to the noise in quadrature gives the scale factor
 \begin{equation}
-  S^2 = 1 + \left(\frac{\varepsilon(m)/R}{1/\sqrt{n}}\right)^2 ,
+  S^2 = 1 + \left(\frac{\varepsilon(m_k)\,R_{sk}}{1/\sqrt{n}}\right)^2 ,
   \label{eq:A:scale}
 \end{equation}
 with $n = f/q$ the expected number of events in the bin. The noise must be inflated when the relative error of
 the terms, amplified by the cancellation, becomes comparable with the relative Poisson error $1/\sqrt n$: just
 above threshold, where the bins hold about 1,000 events, and wherever the terms cancel, but hardly at all above
-1~TeV, where the bins hold about 20. The term $\delta_{sk}$, the \emph{model-error term}, is in the spirit of the
+1~TeV, where the bins hold about 20. (The numbers quoted for $S > 1$ also include the fit uncertainty of the prediction,
+a median 2.8\% of the noise, added in quadrature. Neglecting it would matter only above 1~TeV, where it would raise
+$\varepsilon$ from 2.9\% to 3.3\%.) The term $\delta_{sk}$, the \emph{model-error term}, is in the spirit of the
 model discrepancy of Kennedy and O'Hagan~\cite{Kennedy:2001}. By the triangle inequality,
 eq.~(\ref{eq:A:syst}) is the largest spread that relative errors of size $\varepsilon$ can produce, whatever their
 correlation; for independent errors the sum would be taken in quadrature. Both forms calibrate the test spectra
 equally well (table~\ref{tab:A:calibration}); we adopt the more conservative one.
 
 \paragraph{Determination.} In each bin, $\varepsilon_k$ is fixed on the held-out bins by requiring
-$\langle z^2\rangle = 1$, the PDG prescription applied bin by bin; $\ln\varepsilon$ is then smoothed by a quadratic
+$\langle Z^2\rangle = 1$, the PDG prescription applied bin by bin; $\ln\varepsilon$ is then smoothed by a quadratic
 in $m_{hh}$, so that $S$ has three parameters in all (figure~\ref{fig:A:syst}). $\varepsilon$ rises from 0.07\% at
 threshold to 0.28\% at 600~GeV and 2.9\% at 1.45~TeV: near threshold the 23 components of the POWHEG spectra are
-consistent to about one part in a thousand. Only $\varepsilon(m)$ is adjusted; that the pulls of the independent
-test spectra then have unit variance at every degree of cancellation (section~\ref{app:A:validation}) tests the
+consistent to about one part in a thousand. Only $\varepsilon(m)$ is adjusted; that $\langle Z^2\rangle$ is
+then 1 for the independent test spectra at every degree of cancellation (section~\ref{app:A:validation}) tests the
 form~(\ref{eq:A:syst}). The model-error term is treated as independent between bins; the residual correlations
 above show that this is an approximation, which matters for sums over many bins (section~\ref{app:A:use}).
 
@@ -186,8 +193,8 @@ above show that this is an approximation, which matters for sums over many bins 
 \centering
 \includegraphics[width=\textwidth]{fig_A_model_error.pdf}
 \caption{The scale factor. (a) The coefficient $\varepsilon$: per bin, from the held-out bins (points), and
-its three-parameter smooth form (line). (b) Standard deviation of the pull on the 1,000 test spectra in each bin,
-with $S = 1$ (dotted) and with $S$ of eq.~(\ref{eq:A:scale}) (solid). (c) $\langle z^2\rangle$ by fifth of the
+its three-parameter smooth form (line). (b) Standard deviation of $Z$ on the 1,000 test spectra in each bin,
+with $S = 1$ (dotted) and with $S$ of eq.~(\ref{eq:A:scale}) (solid). (c) $\langle Z^2\rangle$ by fifth of the
 cancellation ratio, for $S = 1$, a factor $S(m_{hh})$ independent of $\theta$, and $S$ from the model-error term summed
 linearly (eq.~(\ref{eq:A:syst}), adopted) and in quadrature. Each was determined on the held-out bins.}
 \label{fig:A:syst}
@@ -201,15 +208,15 @@ linearly (eq.~(\ref{eq:A:syst}), adopted) and in quadrature. Each was determined
 \small
 \begin{tabular}{lccc}
 \toprule
- & \multicolumn{2}{c}{mean $-2\ln\lambda$ per bin} & median \\
+ & \multicolumn{2}{c}{$\langle Z^2\rangle$} & median \\
  & 255--555 GeV & $>555$ GeV & per spectrum \\
 \midrule
-smooth model                 & 1.559 & 1.100 & 1.075 \\
-free fit (benchmark)         & 1.559 & 1.105 & 1.075 \\
+B-spline model               & 1.535 & 1.094 & 1.068 \\
+free fit (benchmark)         & 1.535 & 1.101 & 1.066 \\
 \bottomrule
 \end{tabular}
-\caption{Accuracy on the 1,000 test spectra: the mean of the likelihood-ratio statistic (\ref{eq:A:lr}) per bin,
-which is 1 for a perfect model, and the median over spectra of its mean per bin.}
+\caption{Accuracy on the 1,000 test spectra: the mean over bins of $Z^2$, eq.~(\ref{eq:A:z}), which is 1 for a perfect
+model, and the median over spectra of the mean of each spectrum.}
 \label{tab:A:accuracy}
 \end{table}
 
@@ -219,47 +226,47 @@ which is 1 for a perfect model, and the median over spectra of its mean per bin.
 \setlength{\tabcolsep}{3.5pt}
 \begin{tabular}{lccccc}
 \toprule
- & \multicolumn{3}{c}{s.d.\ of the pull} & & $\langle z^2\rangle$ by fifth of cancellation\\
-scale factor & all & 255--555 & $>555$ GeV & $|z|<2$ & (strongest \dots\ weakest)\\
+ & \multicolumn{3}{c}{s.d.\ of $Z$} & & $\langle Z^2\rangle$ by fifth of cancellation\\
+scale factor & all & 255--555 & $>555$ GeV & $|Z|<2$ & (strongest \dots\ weakest)\\
 \midrule
-$S = 1$                                          & 1.089 & 1.216 & 1.043 & 93.9\% & 1.70, 1.10, 1.07, 1.06, 1.01\\
-$S(m_{hh})$ only                                & 1.021 & 1.050 & 1.010 & 95.3\% & 1.46, 0.97, 0.94, 0.94, 0.90\\
-eq.~(\ref{eq:A:scale}), adopted                  & 1.006 & 1.011 & 1.004 & 95.4\% & 0.99, 0.99, 1.04, 1.04, 1.00\\
+$S = 1$                                          & 1.097 & 1.239 & 1.046 & 93.9\% & 1.78, 1.10, 1.07, 1.05, 1.01\\
+$S(m_{hh})$ only                                & 1.021 & 1.050 & 1.010 & 95.3\% & 1.46, 0.97, 0.95, 0.94, 0.90\\
+eq.~(\ref{eq:A:scale}), adopted                  & 1.006 & 1.011 & 1.004 & 95.4\% & 0.99, 0.99, 1.04, 1.04, 1.01\\
 the same, in quadrature                          & 1.007 & 1.010 & 1.006 & 95.3\% & 1.03, 0.98, 1.03, 1.04, 1.00\\
 \bottomrule
 \end{tabular}
-\caption{Calibration on the test spectra: the pulls $z = (\sigma - f)/(S\sqrt{qf})$ for four choices of the
-scale factor, each determined on the held-out bins. For a standard normal, $|z|<2$ holds for 95.4\%.}
+\caption{Calibration on the test spectra: $Z = (\sigma - f)/(S\sqrt{qf})$ for four choices of the
+scale factor, each determined on the held-out bins. For a standard normal, $|Z|<2$ holds for 95.4\%.}
 \label{tab:A:calibration}
 \end{table}
 
-\paragraph{Accuracy.} The smooth model reaches the floor set by the free fit: the mean $-2\ln\lambda$ per bin is
-1.559 below and 1.100 above 555~GeV (table~\ref{tab:A:accuracy}, figure~\ref{fig:A:accuracy}). The excess over 1 is
+\paragraph{Accuracy.} The B-spline model reaches the floor set by the free fit: $\langle Z^2\rangle$ is
+1.535 below and 1.094 above 555~GeV (table~\ref{tab:A:accuracy}, figure~\ref{fig:A:accuracy}). The excess over 1 is
 the departure described in section~\ref{app:A:syst}, largest just above threshold and for the most cancelling
 spectra. Figure~\ref{fig:A:spectra} shows three test spectra, one for each degree of cancellation.
 
 \begin{figure}[!htbp]
 \centering
 \includegraphics[width=0.72\textwidth]{fig_A_accuracy.pdf}
-\caption{Mean likelihood-ratio statistic $-2\ln\lambda$ per bin on the test spectra as a function of $m_{hh}$, for
-the smooth model and the free fit; 1 for a perfect model.}
+\caption{$\langle Z^2\rangle$ in each bin over the test spectra as a function of $m_{hh}$, for
+the B-spline model and the free fit; 1 for a perfect model.}
 \label{fig:A:accuracy}
 \end{figure}
 
-\paragraph{Calibration.} With the scale factor of eq.~(\ref{eq:A:scale}) the pulls have unit standard deviation
-within 1\%, overall, below and above 555~GeV, and at every degree of cancellation (table~\ref{tab:A:calibration},
+\paragraph{Calibration.} With the scale factor of eq.~(\ref{eq:A:scale}) $Z$ has unit standard deviation
+to about 1\% overall, below and above 555~GeV, and to 2\% at every degree of cancellation (table~\ref{tab:A:calibration},
 figure~\ref{fig:A:syst}). The scale factor is a median 1.012 (1.07 in the most cancelling fifth) and exceeds 2.5
-in 1\% of the bins. The pulls of the three lowest bins, 255--300~GeV, where the spectra rise most
-steeply, have slightly larger standard deviations (1.12, 1.16 and 1.12).
+in 1\% of the bins. In the three lowest bins, 255--300~GeV, where the spectra rise most
+steeply, the standard deviation is slightly larger (1.12, 1.16 and 1.12).
 
 \begin{figure}[!htbp]
 \centering
 \includegraphics[width=\textwidth]{fig_spectra_dz.pdf}
 \caption{Three of the 1,000 test spectra, chosen by how strongly their 23 terms cancel: weak
-($R \approx 1$), typical and strong; in each case the spectrum with the median $-2\ln\lambda$ within its fifth of
+($R_s \approx 1$), typical and strong; in each case the spectrum with the median $\langle Z^2\rangle$ (for $S = 1$) within its fifth of
 the cancellation distribution. Top: POWHEG (points) and the model with its fit and total ($\pm1\sigma$) bands.
-Middle: $-2\ln\lambda$ per bin, with its mean (1, solid) and 95\% point (3.84, dashed) for a correct model. Bottom:
-the pull with the scale factor $S$ (filled) and with $S = 1$ (open).}
+Bottom: $Z$ with the scale factor $S$ (filled) and with $S = 1$ (open); the bands mark $|Z| < 1$ and $|Z| < 2$.
+The values of $\langle Z^2\rangle$ given are for $S = 1$.}
 \label{fig:A:spectra}
 \end{figure}
 
@@ -277,7 +284,7 @@ each half the same value, gives 7.9 on average there and up to 34 just above thr
 \includegraphics[width=0.72\textwidth]{fig_A_merged.pdf}
 \caption{Inside a bin: the model fitted to 30~GeV bins predicts the 15~GeV bins of the test spectra. Shown is the
 $\chi^2$ per pair of the split of each 30~GeV bin into its two halves, in units of its Poisson noise (1 is
-perfect), for the smooth model fitted to 30~GeV bins, the free fit (each half given half), and the smooth model
+perfect), for the B-spline model fitted to 30~GeV bins, the free fit (each half given half), and the B-spline model
 fitted to the 15~GeV bins.}
 \label{fig:A:merged}
 \end{figure}
@@ -296,8 +303,8 @@ exact and propagate correctly into every prediction.
 \begin{figure}[p]
 \centering
 \includegraphics[width=\textwidth]{fig_A_coefficients.pdf}
-\caption{The 23 coefficient functions $a_i(m_{hh})$, shown as $15\,\text{GeV}\times a_i$ (the cross section per
-15~GeV multiplying the monomial $C_i(\theta)$ in each panel), with their exact $\pm1\sigma$ bands. Units are fb.}
+\caption{The 23 coefficient functions $a_i(m_{hh})$, in fb/GeV (each multiplies the monomial
+$C_i(\theta)$), with their exact $\pm1\sigma$ bands.}
 \label{fig:A:coefficients}
 \end{figure}
 

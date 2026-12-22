@@ -49,13 +49,17 @@ print('bins with epsilon_k = 0 (no excess):', int(np.sum(e2_lin == 0)))
 # ---- 2. calibration on the test spectra for four treatments ----
 use = (T > 0) | (f > 0)
 Qt = np.sqrt(((D['C'][:, None, :] * A[None])**2).sum(2))
-canc = T.sum(1) / S.sum(1); q5 = np.quantile(canc, [0, .2, .4, .6, .8, 1])
-fifth = [(canc >= a) & (canc <= b) for a, b in zip(q5[:-1], q5[1:])]
+canc = S.sum(1) / f.sum(1)   # cancellation ratio R_s of each spectrum: the average over its bins of R_sk = S_sk / f_sk,
+                             # weighted by the cross section f_sk (1: no cancellation; large: strong cancellation)
+q5 = np.quantile(canc, [1, .8, .6, .4, .2, 0])       # from the largest R to the smallest
+fifth = [(canc <= a) & (canc >= b) for a, b in zip(q5[:-1], q5[1:])]          # strongest cancellation first
 forms = {'none': 0 * f, 'noise-proportional': sa_noise[None]**2 * noise,
          'linear (adopted)': (eps[None] * S)**2, 'quadrature': (eps_quad[None] * Qt)**2}
 Z = {}
 for k_, extra in forms.items():
-    zz = np.where(use, (T - f) / np.sqrt(noise + v + extra), np.nan); Z[k_] = zz
+    # 'none' is S = 1: Poisson noise only; the others include the fit uncertainty v
+    var = noise if k_ == 'none' else noise + v + extra
+    zz = np.where(use, (T - f) / np.sqrt(var), np.nan); Z[k_] = zz
     print(f'{k_:20s} s.d. {np.nanstd(zz):.3f} ({np.nanstd(zz[:, :20]):.3f}, {np.nanstd(zz[:, 20:]):.3f})  '
           f'|z|<2 {np.nanmean(np.abs(zz) < 2):.3f}  <z^2> by fifth {np.round([np.nanmean(zz[s]**2) for s in fifth], 2)}')
 print('cancellation ratio: fifth boundaries', np.round(q5, 3))
@@ -87,12 +91,12 @@ d_k = eps * np.abs(C0[0] * A).sum(1)
 print('SM sigma(255-1455) = %.2f fb; fit sd %.3f fb; model error: independent %.3f fb, fully correlated %.3f fb' % (
       1e3 * fsm.sum(), 1e3 * fit_sd, 1e3 * np.sqrt((d_k**2).sum()), 1e3 * d_k.sum()))
 print('SM: relative model error per bin at 262.5, 600 GeV: %.4f %.4f; cancellation ratio %.3f' % (
-      d_k[0] / fsm[0], d_k[23] / fsm[23], fsm.sum() / np.abs(C0[0] * A).sum()))
+      d_k[0] / fsm[0], d_k[23] / fsm[23], np.abs(C0[0] * A).sum() / fsm.sum()))
 
 # ---- 6. the worst test spectrum ----
-w = np.argmin(canc)
-print('most cancelling test spectrum: ID %d, ratio %.4f, theta %s, mean -2lnL %.1f, <z^2> none %.1f, with %.2f' % (
-      D['id'][w], canc[w], np.round(D['th'][w], 2), np.nanmean(deviance[w]), np.nanmean(Z['none'][w]**2),
+w = np.argmax(canc)
+print('most cancelling test spectrum: ID %d, ratio %.4f, theta %s, <z^2> noise only %.1f, with the model-error term %.2f' % (
+      D['id'][w], canc[w], np.round(D['th'][w], 2), np.nanmean(Z['none'][w]**2),
       np.nanmean(Z['linear (adopted)'][w]**2)))
 
 # ---- figure ----
@@ -106,18 +110,18 @@ ax[0].set_xlabel(r'$m_{hh}$ [GeV]'); ax[0].set_ylabel(r'$\varepsilon$ [\%]'); ax
 ax[0].set_title(r'(a) the model-error coefficient', fontsize=10)
 for k_, c_, ls in [('none', 'gray', ':'), ('linear (adopted)', '#1B4F8A', '-')]:
     sd = [np.nanstd(Z[k_][:, k]) for k in range(80)]
-    ax[1].stairs(sd, EDGES, color=c_, ls=ls, lw=1.3, label={'none': 'noise + fit only', 'linear (adopted)': 'with the model-error term'}[k_])
-ax[1].axhline(1, color='k', lw=0.6); ax[1].set_xlim(255, 1455); ax[1].set_ylim(0.85, 1.35)
-ax[1].set_xlabel(r'$m_{hh}$ [GeV]'); ax[1].set_ylabel(r'standard deviation of the pull'); ax[1].legend(frameon=False)
+    ax[1].stairs(sd, EDGES, color=c_, ls=ls, lw=1.3, label={'none': '$S = 1$', 'linear (adopted)': '$S$ with the model-error term'}[k_])
+ax[1].axhline(1, color='k', lw=0.6); ax[1].set_xlim(255, 1455); ax[1].set_ylim(0.85, 1.5)
+ax[1].set_xlabel(r'$m_{hh}$ [GeV]'); ax[1].set_ylabel(r'standard deviation of $Z$'); ax[1].legend(frameon=False)
 ax[1].set_title(r'(b) calibration versus $m_{hh}$', fontsize=10)
 xs = np.arange(5); wdt = 0.2
 for j, (k_, c_) in enumerate([('none', 'lightgray'), ('noise-proportional', '#E3A857'), ('linear (adopted)', '#1B4F8A'), ('quadrature', '#7FB3D5')]):
     ax[2].bar(xs + (j - 1.5) * wdt, [np.nanmean(Z[k_][s]**2) for s in fifth], wdt, color=c_,
-              label={'none': 'none', 'noise-proportional': r'$a(m)\,\sigma^2_{\rm noise}$',
+              label={'none': '$S = 1$', 'noise-proportional': r'$S(m_{hh})$ only',
                      'linear (adopted)': r'$\varepsilon\sum_i|C_iA_i|$ (adopted)', 'quadrature': r'$\varepsilon\,[\sum_i(C_iA_i)^2]^{1/2}$'}[k_])
-ax[2].axhline(1, color='k', lw=0.6); ax[2].set_ylim(0.8, 1.75)
+ax[2].axhline(1, color='k', lw=0.6); ax[2].set_ylim(0.8, 1.9)
 ax[2].set_xticks(xs); ax[2].set_xticklabels(['1\nstrongest', '2', '3', '4', '5\nweakest'])
-ax[2].set_xlabel('cancellation fifth'); ax[2].set_ylabel(r'$\langle z^2\rangle$'); ax[2].legend(frameon=False, fontsize=8)
+ax[2].set_xlabel('cancellation fifth'); ax[2].set_ylabel(r'$\langle Z^2\rangle$'); ax[2].legend(frameon=False, fontsize=8)
 ax[2].set_title(r'(c) calibration versus cancellation', fontsize=10)
 fig.tight_layout(); fig.savefig(os.path.join(HERE, 'fig_model_error.pdf'))
 print('wrote fig_model_error.pdf')
