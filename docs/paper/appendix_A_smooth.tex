@@ -193,13 +193,17 @@ above show that this is an approximation, which matters for sums over many bins 
 
 \paragraph{The uncertainty in the prediction.} If the POWHEG spectra obeyed eq.~(\ref{eq:A:form}), the fit uncertainty would be
 the whole uncertainty in the prediction. It is much smaller than the Poisson noise of a single bin because the fit borrows
-strength from all the spectra and from neighbouring bins: 281,044 bins determine about 630 parameter combinations. Because the spectra
-do not quite obey eq.~(\ref{eq:A:form}), some uncertainty must be added, and how much is partly a matter of judgement. The errors $\delta_i$ differ
-from run to run. If they were independent and averaged to zero, they would largely cancel in the fit; the fit uncertainty, computed with
-the noise of each bin scaled by $S$ as in ref.~\cite{PDG:2024}, would then suffice. It is a median 1.1 times the unscaled one (2.1 times below
-555~GeV), and about a quarter of $\Delta_{sk}$. But the origin of the errors is unknown, and an error common to all runs would not
-be visible in the scatter. We therefore make the conservative choice: the uncertainty in the prediction is $\Delta_{sk}$, the
-systematic error to be expected in a single run, added in quadrature to the fit uncertainty.
+strength from all the spectra and from neighbouring bins: 281,044 bins determine about 630 parameter combinations. Because the
+spectra do not quite obey eq.~(\ref{eq:A:form}), some uncertainty must be added, and how much is partly a matter of judgement.
+Errors $\delta_i$ that are independent from run to run would largely average out in the fit. But their origin is unknown, and an
+error common to all runs would not be visible in the scatter. We therefore make the conservative choice of adding the full
+systematic uncertainty $\Delta_{sk}$ to the fit uncertainty $\sigma^{\text{fit}}_{sk}$ in quadrature:
+\begin{equation}
+  \text{uncertainty in } f_{sk} = \sqrt{\big(\sigma^{\text{fit}}_{sk}\big)^2 + \Delta_{sk}^2} .
+  \label{eq:A:prediction}
+\end{equation}
+This is not the expected scatter of the POWHEG cross sections about the prediction, $S\sqrt{qf} = \sqrt{qf + \Delta_{sk}^2}$,
+which also contains the Poisson noise of the simulated sample and is the one used in the pulls $Z$.
 
 \begin{figure}[!htbp]
 \centering
@@ -275,8 +279,8 @@ steeply, the standard deviation is slightly larger (1.12, 1.16 and 1.12).
 \includegraphics[width=\textwidth]{fig_spectra_dz.pdf}
 \caption{Three of the 1,000 test spectra, chosen by how strongly their 23 terms cancel: weak
 ($R_s \approx 1$), typical and strong; in each case the spectrum with the median $\langle Z^2\rangle$ (for $S = 1$) within its fifth of
-the cancellation distribution. Top: POWHEG with its Poisson uncertainties (points), and the model with the uncertainty in its prediction (band, $\pm1\sigma$: the fit
-uncertainty and $\Delta_{sk}$ in quadrature), which over most of the range is hidden by the line.
+the cancellation distribution. Top: POWHEG with its Poisson uncertainties (points), and the model with the uncertainty in its prediction (band, $\pm1\sigma$,
+eq.~(\ref{eq:A:prediction})), which over most of the range is hidden by the line.
 Bottom: $Z$ with the scale factor $S$; the grey bands mark $|Z| < 1$ and $|Z| < 2$.
 The values of $\langle Z^2\rangle$ given are those of the points shown.}
 \label{fig:A:spectra}

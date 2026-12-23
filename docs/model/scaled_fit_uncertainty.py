@@ -1,8 +1,9 @@
 # ------------------------------------------------------------------------------
 # scaled_fit_uncertainty.py: the fit uncertainty of the B-spline model when the
 # noise of each bin is scaled by S (the Particle Data Group's procedure), and a
-# check by the bootstrap over spectra. Prints the numbers quoted in appendix A.4,
-# "The uncertainty in the prediction".
+# check by the bootstrap over spectra. This is the uncertainty the prediction would
+# have if the run-to-run errors averaged out in the fit. The paper does not use it:
+# appendix A.4 adds the full systematic uncertainty Delta to the fit uncertainty instead.
 #
 # The fit is linear in beta: beta = H^-1 Phi^T W sigma, with W = 1/(q f). If the
 # true variance of a bin is S^2 q f instead of q f, the covariance of beta is
