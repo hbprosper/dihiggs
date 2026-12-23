@@ -1,8 +1,9 @@
 # Paper figure: three test spectra, chosen by how strongly their 23 terms cancel
 # (weak, typical, strong; in each case the spectrum with the median <z^2> of its
-# cancellation fifth). For each: the spectrum, and the pull Z = (sigma - f) / (S sqrt(q f)) for
-# S = 1 (Poisson noise only) and with the scale factor S (Poisson noise, fit
-# uncertainty and model-error term).
+# cancellation fifth). For each: the spectrum, and the pull Z = (sigma - f) / (S sqrt(q f)) with
+# the scale factor S (Poisson noise, fit uncertainty and systematic uncertainty).
+# The <Z^2> written in each plot is that of the points shown (with S); the spectra are
+# chosen by their <Z^2> for S = 1.
 #
 # Drawn at the size at which it is printed (text width of a JHEP page, about 6.1 in),
 # so the font sizes are the sizes on the page.
@@ -34,7 +35,7 @@ cols = [('weak cancellation', median_spectrum(0)), ('typical', median_spectrum(2
         ('strong cancellation', median_spectrum(4))]
 
 names = [r'\kappa_\lambda', r'c_t', r'c_{tt}', r'c_{ggh}', r'c_{gghh}']
-DARK, LIGHT, LINE, GREY = '#5B8FC7', '#C9DDF0', '#1B4F8A', '#8A8A8A'
+BAND, LINE = '#8DB4DE', '#1B4F8A'       # blue: the model
 ZMAX = 5.0                                             # range of the z plots
 
 fig = plt.figure(figsize=(6.1, 6.0))
@@ -44,12 +45,12 @@ for j, (label, s) in enumerate(cols):
     g = outer[0, j].subgridspec(2, 1, height_ratios=[2.1, 1.25], hspace=0.0)
     ax, zx = fig.add_subplot(g[0]), fig.add_subplot(g[1])
 
-    # the spectrum with the fit and total bands
+    # the spectrum with the uncertainty in the prediction: the fit uncertainty and the systematic
+    # uncertainty in quadrature. (It does not include the Poisson noise of POWHEG, which is shown
+    # by the error bars of the points.)
     y  = 1e3 * dens[s]
-    sf = 1e3 * np.sqrt(dvar[s])
     st = 1e3 * np.sqrt(dvar[s] + (epsg * dS[s])**2)
-    ax.fill_between(mg, y - st, y + st, color=LIGHT, lw=0, label=r'total ($\pm1\sigma$)')
-    ax.fill_between(mg, y - sf, y + sf, color=DARK, lw=0, label=r'fit ($\pm1\sigma$)')
+    ax.fill_between(mg, y - st, y + st, color=BAND, lw=0, label=r'uncertainty in the prediction ($\pm1\sigma$)')
     ax.plot(mg, y, color=LINE, lw=1.0, label=r'B-spline model')
 
     ok = T[s] > 0
@@ -63,20 +64,19 @@ for j, (label, s) in enumerate(cols):
     c = [f'${nm} = {x:.2f}$' for nm, x in zip(names, th[s])]
     ax.text(0.5, 1.03, c[0] + '\n' + c[1] + ', ' + c[2] + '\n' + c[3] + '\n' + c[4], transform=ax.transAxes,
             ha='center', va='bottom', fontsize=9.5, linespacing=1.2)
-    ax.text(0.94, 0.95, f'$R_s = {canc[s]:.1f}$\n' + rf'$\langle Z^2\rangle = {z2[s]:.2f}$', transform=ax.transAxes,
+    ax.text(0.94, 0.95, f'$R_s = {canc[s]:.1f}$\n' + rf'$\langle Z^2\rangle = {np.nanmean(z_full[s]**2):.2f}$', transform=ax.transAxes,
             ha='right', va='top', fontsize=10.5, linespacing=1.4)
     ax.set_title(label, fontsize=11.5, pad=57)
 
-    # z: S = 1 (open, grey) and with S (filled); triangles: off the scale
-    zx.axhspan(-2, 2, color=LIGHT, lw=0); zx.axhspan(-1, 1, color=DARK, alpha=0.35, lw=0)
-    zx.axhline(0, color=LINE, lw=0.6)
-    for zz, style, name in [(z_one[s], dict(ms=2.8, mfc='none', mec=GREY, mew=0.6), r'$Z$, $S = 1$'),
-                            (z_full[s], dict(ms=2.0, color='k'), r'$Z$, with $S$')]:
-        inside = np.abs(zz) <= ZMAX
-        zx.plot(mhh[inside], zz[inside], 'o', label=name, **style)
-        for sign, marker in [(1, '^'), (-1, 'v')]:
-            off = sign * zz > ZMAX
-            zx.plot(mhh[off], np.full(off.sum(), sign * 0.94 * ZMAX), marker, **{**style, 'ms': 4})
+    # Z with the scale factor S; triangles: off the scale
+    zx.axhspan(-2, 2, color='0.93', lw=0); zx.axhspan(-1, 1, color='0.85', lw=0)     # guides: |Z| < 2 and |Z| < 1
+    zx.axhline(0, color='0.4', lw=0.6)
+    zz     = z_full[s]
+    inside = np.abs(zz) <= ZMAX
+    zx.plot(mhh[inside], zz[inside], 'o', ms=2.0, color='k', label=r'$Z$, with $S$')
+    for sign, marker in [(1, '^'), (-1, 'v')]:
+        off = sign * zz > ZMAX
+        zx.plot(mhh[off], np.full(off.sum(), sign * 0.94 * ZMAX), marker, ms=4, color='k')
     zx.set_ylim(-ZMAX, ZMAX); zx.set_yticks([-4, -2, 0, 2, 4])
 
     for a_ in (ax, zx):
@@ -90,10 +90,14 @@ for j, (label, s) in enumerate(cols):
         zx.set_ylabel(r'$Z$', fontsize=12)
         h1, l1 = ax.get_legend_handles_labels(); h2, l2 = zx.get_legend_handles_labels()
 
-fig.legend(h1 + h2, l1 + l2, ncol=3, fontsize=10.5, frameon=False, loc='lower center',
-           bbox_to_anchor=(0.55, 0.0), columnspacing=1.6, handletextpad=0.5, markerscale=1.6)
+# legend in two rows: the top plots (model, band, POWHEG) and the bottom plots (Z)
+h = dict(zip(l1, h1))
+top = ['B-spline model', next(k for k in l1 if 'uncertainty' in k), 'POWHEG']
+opts = dict(fontsize=10, frameon=False, loc='lower center', columnspacing=1.4, handletextpad=0.5, handlelength=1.6)
+fig.legend([h[k] for k in top], top, ncol=3, bbox_to_anchor=(0.53, 0.035), **opts)
+fig.legend(h2, l2, ncol=1, bbox_to_anchor=(0.53, 0.0), markerscale=1.6, **opts)
 fig.savefig('fig_spectra_dz.pdf'); fig.savefig('fig_spectra_dz.png', dpi=200)
 
 for label, s in cols:
     print(label, int(s), 'ID', D['id'][s], 'R', round(canc[s], 3), '<z^2> S=1', round(z2[s], 3),
-          'with S', round(np.nanmean(z_full[s]**2), 3), 'off scale', int(np.nansum(np.abs(z_one[s]) > ZMAX)))
+          'with S', round(np.nanmean(z_full[s]**2), 3), 'off scale', int(np.nansum(np.abs(z_full[s]) > ZMAX)))

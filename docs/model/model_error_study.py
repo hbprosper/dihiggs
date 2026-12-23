@@ -3,7 +3,8 @@
 # uncertainty (the model-error term) in docs/dihiggs_model.tex.
 #
 # Run from docs/model:   python model_error_study.py
-# Writes fig_model_error.pdf and prints the numbers quoted in the note.
+# Writes fig_model_error.pdf (three panels) and docs/paper/fig_A_systematic.pdf (panels (a)
+# and (b) only, for the paper), and prints the numbers quoted in the note.
 # ------------------------------------------------------------------------------
 import os, numpy as np, matplotlib.pyplot as plt
 from scipy.optimize import brentq
@@ -104,9 +105,9 @@ plt.rcParams.update({"text.usetex": True, "font.family": "serif", "font.size": 1
                      'xtick.direction': 'in', 'ytick.direction': 'in', 'xtick.top': True, 'ytick.right': True})
 fig, ax = plt.subplots(1, 3, figsize=(12, 3.6))
 ok = e2_lin > 0
-ax[0].semilogy(CENTRES[ok], 100 * np.sqrt(e2_lin[ok]), 'o', ms=3, color='gray', label=r'per bin, $\varepsilon_k$')
-ax[0].semilogy(CENTRES, 100 * eps, color='#1B4F8A', lw=1.6, label=r'smoothed, $\varepsilon(m_{hh})$')
-ax[0].set_xlabel(r'$m_{hh}$ [GeV]'); ax[0].set_ylabel(r'$\varepsilon$ [\%]'); ax[0].legend(frameon=False)
+ax[0].semilogy(CENTRES[ok], 100 * np.sqrt(e2_lin[ok]), 'o', ms=3, color='gray', label=r'per bin, $\epsilon_k$')
+ax[0].semilogy(CENTRES, 100 * eps, color='#1B4F8A', lw=1.6, label=r'smoothed, $\epsilon(m_{hh})$')
+ax[0].set_xlabel(r'$m_{hh}$ [GeV]'); ax[0].set_ylabel(r'$\epsilon$ [\%]'); ax[0].legend(frameon=False)
 ax[0].set_title(r'(a) the model-error coefficient', fontsize=10)
 for k_, c_, ls in [('none', 'gray', ':'), ('linear (adopted)', '#1B4F8A', '-')]:
     sd = [np.nanstd(Z[k_][:, k]) for k in range(80)]
@@ -118,13 +119,52 @@ xs = np.arange(5); wdt = 0.2
 for j, (k_, c_) in enumerate([('none', 'lightgray'), ('noise-proportional', '#E3A857'), ('linear (adopted)', '#1B4F8A'), ('quadrature', '#7FB3D5')]):
     ax[2].bar(xs + (j - 1.5) * wdt, [np.nanmean(Z[k_][s]**2) for s in fifth], wdt, color=c_,
               label={'none': '$S = 1$', 'noise-proportional': r'$S(m_{hh})$ only',
-                     'linear (adopted)': r'$\varepsilon\sum_i|C_iA_i|$ (adopted)', 'quadrature': r'$\varepsilon\,[\sum_i(C_iA_i)^2]^{1/2}$'}[k_])
+                     'linear (adopted)': r'$\epsilon\sum_i|C_iA_i|$ (adopted)', 'quadrature': r'$\epsilon\,[\sum_i(C_iA_i)^2]^{1/2}$'}[k_])
 ax[2].axhline(1, color='k', lw=0.6); ax[2].set_ylim(0.8, 1.9)
 ax[2].set_xticks(xs); ax[2].set_xticklabels(['1\nstrongest', '2', '3', '4', '5\nweakest'])
 ax[2].set_xlabel('cancellation fifth'); ax[2].set_ylabel(r'$\langle Z^2\rangle$'); ax[2].legend(frameon=False, fontsize=8)
 ax[2].set_title(r'(c) calibration versus cancellation', fontsize=10)
 fig.tight_layout(); fig.savefig(os.path.join(HERE, 'fig_model_error.pdf'))
 print('wrote fig_model_error.pdf')
+
+# ---- figure for the paper: panels (a) and (b) only ----
+# Drawn at the size at which it is printed (text width of a JHEP page, about 6.1 in),
+# so the font sizes are the sizes on the page.
+# The smooth form: ln(epsilon) is quadratic in u = (m_hh - 855 GeV) / 600 GeV, i.e.
+#     epsilon = e0 exp(c1 u + c2 u^2),  e0 = epsilon at 855 GeV
+c2, c1, c0 = model.eps_poly
+e0 = 100 * np.exp(c0)                                # in percent
+rounded = float(f'{e0:.2f}') * np.exp(float(f'{c1:.2f}') * u + float(f'{c2:.2f}') * u**2)
+print('smooth form: epsilon = %.4f%% exp(%.4f u %+.4f u^2); with the rounded numbers of the figure it is reproduced to %.1f%%' % (
+      e0, c1, c2, 100 * np.abs(rounded / (100 * eps) - 1).max()))
+
+with plt.rc_context({'font.size': 11, 'xtick.labelsize': 10.5, 'ytick.labelsize': 10.5, 'legend.fontsize': 10.5}):
+    fig, ax = plt.subplots(1, 2, figsize=(6.1, 3.0))
+
+    # (a) epsilon: per bin (points) and its smooth form (line)
+    ax[0].semilogy(CENTRES[ok], 100 * np.sqrt(e2_lin[ok]), 'o', ms=2.8, color='gray')
+    ax[0].semilogy(CENTRES, 100 * eps, color='#1B4F8A', lw=1.8)
+    ax[0].set_ylabel('relative systematic uncertainty\n' + r'in $A_{ki}$, $\epsilon$ [\%]')
+    ax[0].set_ylim(0.02, 20); ax[0].set_yticks([0.1, 1, 10]); ax[0].set_yticklabels(['0.1', '1', '10'])
+    ax[0].text(0.95, 0.055, rf'$\epsilon = {e0:.2f}\%\; e^{{\,{c1:.2f}u\,{c2:+.2f}u^2}}$' + '\n'
+               + r'$u = (m_{hh} - 855)/600$', transform=ax[0].transAxes, ha='right', va='bottom',
+               fontsize=10.5, linespacing=1.6)
+
+    # (b) standard deviation of Z on the test spectra, without and with the scale factor
+    for k_, c_, ls, lab in [('none', '#777777', ':', '$S = 1$'), ('linear (adopted)', '#1B4F8A', '-', 'with $S$')]:
+        ax[1].stairs([np.nanstd(Z[k_][:, k]) for k in range(80)], EDGES, baseline=None, color=c_, ls=ls, lw=1.4, label=lab)
+    ax[1].axhline(1, color='k', lw=0.6)
+    ax[1].set_ylim(0.85, 1.55); ax[1].set_yticks([0.9, 1.0, 1.1, 1.2, 1.3, 1.4, 1.5])
+    ax[1].set_ylabel(r'standard deviation of $Z$')
+    ax[1].legend(frameon=False, loc='upper right')
+
+    for a_, lab in zip(ax, ['(a)', '(b)']):
+        a_.set_xlim(255, 1455); a_.set_xticks([500, 900, 1300]); a_.set_xlabel(r'$m_{hh}$ [GeV]')
+        a_.text(0.05, 0.95, lab, transform=a_.transAxes, ha='left', va='top')
+
+    fig.tight_layout(pad=0.4, w_pad=1.6)
+    fig.savefig(os.path.join(PAPER, 'fig_A_systematic.pdf')); fig.savefig(os.path.join(PAPER, 'fig_A_systematic.png'), dpi=300)
+print('wrote docs/paper/fig_A_systematic.pdf')
 print('quadrature epsilon (%%) at 262.5, 600, 1447.5 GeV: %s' % np.round(100 * eps_quad[[0, 23, 79]], 3))
 print('noise-proportional a(m) at 262.5, 600, 1447.5 GeV: %s' % np.round(sa_noise[[0, 23, 79]]**2, 3))
 print('rows per bin in quick test: min %d median %d' % (nb.min(), np.median(nb)))

@@ -113,9 +113,9 @@ combinations; the prior fixes the rest. Predictions for any binning, the density
 coefficient functions and the correlations between bins all follow from $\hat{\boldsymbol\beta}$ and
 $H^{-1}$. The \emph{fit uncertainty} of a bin is small, a median 2.8\% of the Poisson noise of a POWHEG
 bin. For $J$ from 36 to 44 the measures of accuracy and calibration below change by at most 0.01; only
-$\varepsilon$ at the highest masses, where the bins hold about 20 events, varies more (2.8--3.6\% at 1.45~TeV).
+$\epsilon$ at the highest masses, where the bins hold about 20 events, varies more (2.8--3.6\% at 1.45~TeV).
 
-\subsection{Systematic uncertainty: the model-error term}
+\subsection{Systematic uncertainty}
 \label{app:A:syst}
 
 We compare each POWHEG bin $\sigma_{sk}$ with the prediction $f_{sk}$ by its \emph{pull},
@@ -155,48 +155,59 @@ departures are smooth in $m_{hh}$; Poisson noise would give no correlation.
 measurements~\cite{PDG:2024}, we inflate the noise by a scale factor $S$, $Z = (\sigma - f)/(S\sqrt{qf})$, chosen so that
 $\langle Z^2\rangle = 1$; eq.~(\ref{eq:A:z}) is the case $S = 1$. A factor that depends only on $m_{hh}$ does
 not suffice: it calibrates the spectra on average but not the cancelling ones (table~\ref{tab:A:calibration}).
-Its dependence on $\theta$ follows from a simple picture. Suppose that in the spectrum of run $s$ each of the 23
-terms carries a small relative error $\delta_i(m;s)$. The error of the bin, $\sum_iC_iA_{ki}\delta_i$, is then of
-order
+Its dependence on $\theta$ follows from a simple picture. Suppose that in spectrum $s$ each $A_{ki}$
+carries a small relative systematic error $\delta_i(m_{hh})$, which differs from run to run (an error common to all runs
+would be absorbed into the fitted $a_i$). Let $\epsilon(m_{hh})$ be the typical size of these errors, taken to be the
+same for all 23 terms: it is the relative systematic uncertainty in the $A_{ki}$. The systematic uncertainty in the
+cross section in bin $k$ is then estimated as
 \begin{equation}
-  \delta_{sk} = \varepsilon(m_k)\sum_{i=1}^{23}\big|C_i(\theta_s)\,A_{ki}\big| = \varepsilon(m_k)\,R_{sk}\,f_{sk},
+  \Delta_{sk} = \epsilon(m_{hh})\sum_{i=1}^{23}\big|C_i(\theta_s)\,A_{ki}\big| = \epsilon(m_{hh})\,R_{sk}\,f_{sk},
   \label{eq:A:syst}
 \end{equation}
-for errors of typical size $\varepsilon$: the relative error $\varepsilon$ is amplified by $R_{sk}$ where the terms
-cancel. (The errors must differ from run to run, since errors common to all runs would be absorbed into the
-$a_i$.) Adding $\delta_{sk}$ to the noise in quadrature gives the scale factor
+so that $\epsilon$ is amplified by $R_{sk}$ where the terms cancel. Adding $\Delta_{sk}$ and the statistical uncertainty
+$\sqrt{qf}$ in quadrature gives $S^2qf = qf + (\epsilon Rf)^2$, that is,
 \begin{equation}
-  S^2 = 1 + \left(\frac{\varepsilon(m_k)\,R_{sk}}{1/\sqrt{n}}\right)^2 ,
+  S_{sk}^2 = 1 + \left(\frac{\epsilon\,R_{sk}}{1/\sqrt{\mu_{sk}}}\right)^2 ,
   \label{eq:A:scale}
 \end{equation}
-with $n = f/q$ the expected number of events in the bin. The noise must be inflated when the relative error of
-the terms, amplified by the cancellation, becomes comparable with the relative Poisson error $1/\sqrt n$: just
+where $\mu_{sk} = f_{sk}/q_s$ is the predicted expected count. The noise must be inflated when $\epsilon$, amplified by the
+cancellation, becomes comparable with the relative Poisson uncertainty $1/\sqrt\mu$: just
 above threshold, where the bins hold about 1,000 events, and wherever the terms cancel, but hardly at all above
 1~TeV, where the bins hold about 20. (The numbers quoted for $S > 1$ also include the fit uncertainty of the prediction,
 a median 2.8\% of the noise, added in quadrature. Neglecting it would matter only above 1~TeV, where it would raise
-$\varepsilon$ from 2.9\% to 3.3\%.) The term $\delta_{sk}$, the \emph{model-error term}, is in the spirit of the
+$\epsilon$ from 2.9\% to 3.3\%.) The term $\Delta_{sk}$ is in the spirit of the
 model discrepancy of Kennedy and O'Hagan~\cite{Kennedy:2001}. By the triangle inequality,
-eq.~(\ref{eq:A:syst}) is the largest spread that relative errors of size $\varepsilon$ can produce, whatever their
+eq.~(\ref{eq:A:syst}) is the largest spread that relative errors of size $\epsilon$ can produce, whatever their
 correlation; for independent errors the sum would be taken in quadrature. Both forms calibrate the test spectra
 equally well (table~\ref{tab:A:calibration}); we adopt the more conservative one.
 
-\paragraph{Determination.} In each bin, $\varepsilon_k$ is fixed on the held-out bins by requiring
-$\langle Z^2\rangle = 1$, the PDG prescription applied bin by bin; $\ln\varepsilon$ is then smoothed by a quadratic
-in $m_{hh}$, so that $S$ has three parameters in all (figure~\ref{fig:A:syst}). $\varepsilon$ rises from 0.07\% at
+\paragraph{Determination.} In each bin, $\epsilon_k$ is fixed on the held-out bins by requiring
+$\langle Z^2\rangle = 1$, the PDG prescription applied bin by bin; at least 435 held-out bins contribute to
+each $\epsilon_k$. In four of the 80 bins there is no excess over the Poisson noise. To the other 76 values we fit a quadratic in
+$m_{hh}$ for $\ln\epsilon$, so that $S$ has three parameters in all (figure~\ref{fig:A:syst}). $\epsilon$ rises from 0.07\% at
 threshold to 0.28\% at 600~GeV and 2.9\% at 1.45~TeV: near threshold the 23 components of the POWHEG spectra are
-consistent to about one part in a thousand. Only $\varepsilon(m)$ is adjusted; that $\langle Z^2\rangle$ is
+consistent to about one part in a thousand. Only $\epsilon(m)$ is adjusted; that $\langle Z^2\rangle$ is
 then 1 for the independent test spectra at every degree of cancellation (section~\ref{app:A:validation}) tests the
-form~(\ref{eq:A:syst}). The model-error term is treated as independent between bins; the residual correlations
+form~(\ref{eq:A:syst}). The systematic uncertainty is treated as independent between bins; the residual correlations
 above show that this is an approximation, which matters for sums over many bins (section~\ref{app:A:use}).
+
+\paragraph{The uncertainty in the prediction.} If the POWHEG spectra obeyed eq.~(\ref{eq:A:form}), the fit uncertainty would be
+the whole uncertainty in the prediction. It is much smaller than the Poisson noise of a single bin because the fit borrows
+strength from all the spectra and from neighbouring bins: 281,044 bins determine about 630 parameter combinations. Because the spectra
+do not quite obey eq.~(\ref{eq:A:form}), some uncertainty must be added, and how much is partly a matter of judgement. The errors $\delta_i$ differ
+from run to run. If they were independent and averaged to zero, they would largely cancel in the fit; the fit uncertainty, computed with
+the noise of each bin scaled by $S$ as in ref.~\cite{PDG:2024}, would then suffice. It is a median 1.1 times the unscaled one (2.1 times below
+555~GeV), and about a quarter of $\Delta_{sk}$. But the origin of the errors is unknown, and an error common to all runs would not
+be visible in the scatter. We therefore make the conservative choice: the uncertainty in the prediction is $\Delta_{sk}$, the
+systematic error to be expected in a single run, added in quadrature to the fit uncertainty.
 
 \begin{figure}[!htbp]
 \centering
-\includegraphics[width=\textwidth]{fig_A_model_error.pdf}
-\caption{The scale factor. (a) The coefficient $\varepsilon$: per bin, from the held-out bins (points), and
-its three-parameter smooth form (line). (b) Standard deviation of $Z$ on the 1,000 test spectra in each bin,
-with $S = 1$ (dotted) and with $S$ of eq.~(\ref{eq:A:scale}) (solid). (c) $\langle Z^2\rangle$ by fifth of the
-cancellation ratio, for $S = 1$, a factor $S(m_{hh})$ independent of $\theta$, and $S$ from the model-error term summed
-linearly (eq.~(\ref{eq:A:syst}), adopted) and in quadrature. Each was determined on the held-out bins.}
+\includegraphics[width=\textwidth]{fig_A_systematic.pdf}
+\caption{(a) The relative systematic uncertainty $\epsilon$ in the $A_{ki}$: per bin, from the held-out bins (points),
+and the fitted form (line), with $u = (m_{hh} - 855~\text{GeV})/600~\text{GeV}$. The relative systematic uncertainty in the
+cross section in bin $k$ is $\epsilon R_{sk}$. (b) Standard deviation of $Z$ in each bin over the 1,000 test spectra, with
+$S = 1$ (dotted) and with $S$ of eq.~(\ref{eq:A:scale}) (solid).}
 \label{fig:A:syst}
 \end{figure}
 
@@ -264,9 +275,10 @@ steeply, the standard deviation is slightly larger (1.12, 1.16 and 1.12).
 \includegraphics[width=\textwidth]{fig_spectra_dz.pdf}
 \caption{Three of the 1,000 test spectra, chosen by how strongly their 23 terms cancel: weak
 ($R_s \approx 1$), typical and strong; in each case the spectrum with the median $\langle Z^2\rangle$ (for $S = 1$) within its fifth of
-the cancellation distribution. Top: POWHEG (points) and the model with its fit and total ($\pm1\sigma$) bands.
-Bottom: $Z$ with the scale factor $S$ (filled) and with $S = 1$ (open); the bands mark $|Z| < 1$ and $|Z| < 2$.
-The values of $\langle Z^2\rangle$ given are for $S = 1$.}
+the cancellation distribution. Top: POWHEG with its Poisson uncertainties (points), and the model with the uncertainty in its prediction (band, $\pm1\sigma$: the fit
+uncertainty and $\Delta_{sk}$ in quadrature), which over most of the range is hidden by the line.
+Bottom: $Z$ with the scale factor $S$; the grey bands mark $|Z| < 1$ and $|Z| < 2$.
+The values of $\langle Z^2\rangle$ given are those of the points shown.}
 \label{fig:A:spectra}
 \end{figure}
 
@@ -312,12 +324,12 @@ $C_i(\theta)$), with their exact $\pm1\sigma$ bands.}
 \label{app:A:use}
 
 The model consists of the breakpoints, the posterior mean $\hat{\boldsymbol\beta}$ and covariance $H^{-1}$, the 23
-smoothness strengths and the three parameters of $\varepsilon(m)$, in one file, with a short Python module that
+smoothness strengths and the three parameters of $\epsilon(m)$, in one file, with a short Python module that
 evaluates it; it requires only NumPy and SciPy~\cite{dihiggs:github}. For a HEFT point $\theta$ and any binning within
-255--1455~GeV it returns the cross section in each bin with its fit uncertainty and model-error term. For a single
+255--1455~GeV it returns the cross section in each bin with its fit uncertainty and systematic uncertainty. For a single
 15~GeV bin the two are added in quadrature. For a sum over many bins the fit uncertainty is obtained exactly from
-$H^{-1}$, while the model-error term lies between the limits of independent bins, $(\sum_k \delta_k^2)^{1/2}$,
-and fully correlated bins, $\sum_k \delta_k$. For the SM in 255--1455~GeV, for example,
-$\sigma = 28.11$~fb, with a fit uncertainty of 0.006~fb and a model-error term between 0.03 and 0.17~fb. The
+$H^{-1}$, while the systematic uncertainty lies between the limits of independent bins, $(\sum_k \Delta_{sk}^2)^{1/2}$,
+and fully correlated bins, $\sum_k \Delta_{sk}$. For the SM in 255--1455~GeV, for example,
+$\sigma = 28.11$~fb, with a fit uncertainty of 0.006~fb and a systematic uncertainty between 0.03 and 0.17~fb. The
 density itself, on scales finer than a 15~GeV bin just above threshold, is less certain than its band suggests
 (appendix~\ref{app:B:results}).

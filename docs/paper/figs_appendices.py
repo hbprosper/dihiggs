@@ -3,7 +3,7 @@
 # and B (neural network model), from the committed model files.
 #
 #   fig_A_accuracy.pdf      <z^2> per bin vs m_hh (Poisson noise only): B-spline model, free fit
-#   fig_A_model_error.pdf   the model-error term (made by docs/model/model_error_study.py)
+#   fig_A_model_error.pdf   the systematic uncertainty, three panels; the paper uses fig_A_systematic.pdf (both made by docs/model/model_error_study.py)
 #   fig_A_merged.pdf        merged-bin test: B-spline model, free fit (needs merged_test.npz)
 #   fig_A_coefficients.pdf  the 23 a_i(m) of the B-spline model with exact bands
 #   fig_B_accuracy.pdf      <z^2> per bin vs m_hh (Poisson noise only): B-spline model, free fit, network
@@ -80,7 +80,7 @@ def accuracy_fig(names, out):
 accuracy_fig(['B-spline model', 'free fit'], 'fig_A_accuracy.pdf')
 accuracy_fig(['B-spline model', 'free fit', 'neural network model'], 'fig_B_accuracy.pdf')
 
-# ---- the model-error figure of appendix A ---------------------------------------
+# ---- the systematic-uncertainty figure of appendix A ---------------------------------------
 model_dir = os.path.join(REPO, 'docs', 'model')
 subprocess.run([sys.executable, os.path.join(model_dir, 'model_error_study.py')], check=True, cwd=model_dir,
                stdout=subprocess.DEVNULL)
@@ -139,10 +139,10 @@ def pulls(fp, vp, Sp, e):
     nz = qt[:, None] * np.maximum(fp, qt[:, None])
     return np.where(use, (T - fp) / np.sqrt(nz + vp + (e[None] * Sp)**2), np.nan)
 S_net = np.abs(C_test[:, None, :] * A_nn[None]).sum(2)
-Z = {'B-spline model': pulls(f, v, S, eps_s), 'B-spline model, no model-error term': pulls(f, 0.0, S, 0 * eps_s),
-     # the two entries without the model-error term have the Poisson noise only (S = 1)
+Z = {'B-spline model': pulls(f, v, S, eps_s), 'B-spline model, no systematic uncertainty': pulls(f, 0.0, S, 0 * eps_s),
+     # the two entries without the systematic uncertainty have the Poisson noise only (S = 1)
      'network': pulls(f_net, 0.0, S_net, eps_n), "network, B-spline model's epsilon": pulls(f_net, 0.0, S_net, eps_s),
-     'network, no model-error term': pulls(f_net, 0.0, S_net, 0 * eps_n)}
+     'network, no systematic uncertainty': pulls(f_net, 0.0, S_net, 0 * eps_n)}
 for k_, z_ in Z.items():
     print(f'{k_:36s} s.d. {np.nanstd(z_):.3f} ({np.nanstd(z_[:, :20]):.3f}, {np.nanstd(z_[:, 20:]):.3f})  |z|<2 {np.nanmean(np.abs(z_) < 2):.3f}  '
           f'<z^2> by fifth {np.round([np.nanmean(z_[s]**2) for s in fifths], 2)}')
@@ -151,10 +151,10 @@ for eb, el, c, mk, lab in [(eps_s_bin, eps_s, BLUE, 'o', 'B-spline model'), (eps
     ok = eb > 0
     ax[0].semilogy(CENTRES[ok], 100 * eb[ok], mk, ms=2.5, color=c, alpha=0.5)
     ax[0].semilogy(CENTRES, 100 * el, color=c, lw=1.6, label=lab)
-ax[0].set_xlabel(r'$m_{hh}$ [GeV]'); ax[0].set_ylabel(r'$\varepsilon$ [\%]'); ax[0].legend(frameon=False, fontsize=9)
+ax[0].set_xlabel(r'$m_{hh}$ [GeV]'); ax[0].set_ylabel(r'$\epsilon$ [\%]'); ax[0].legend(frameon=False, fontsize=9)
 x5 = np.arange(5); w5 = 0.2
-for j, (k_, c) in enumerate([('B-spline model, no model-error term', '#BFD3EA'), ('B-spline model', BLUE),
-                             ('network, no model-error term', '#A9D8B2'), ('network', GREEN)]):
+for j, (k_, c) in enumerate([('B-spline model, no systematic uncertainty', '#BFD3EA'), ('B-spline model', BLUE),
+                             ('network, no systematic uncertainty', '#A9D8B2'), ('network', GREEN)]):
     ax[1].bar(x5 + (j - 1.5) * w5, [np.nanmean(Z[k_][s]**2) for s in fifths], w5, color=c, label=k_.replace('network', 'neural network model'))
 ax[1].axhline(1, color='k', lw=0.6); ax[1].set_ylim(0.8, 1.95)
 ax[1].set_xticks(x5); ax[1].set_xticklabels(['1\nstrongest', '2', '3', '4', '5\nweakest'])

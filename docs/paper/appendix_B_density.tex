@@ -45,7 +45,7 @@ are shifted. The rule is exact for polynomials of degree up to $2n - 1 = 15$. Th
 eigenvalues and eigenvector components of a tridiagonal matrix~\cite{Golub:1969}. The accuracy of the quadrature
 matters because the loss sees only the sums~(\ref{eq:B:gl}): a quadrature error would not appear in the fit, but as a
 bias in the learned density. With eight nodes the relative error of a bin integral is below $3\times10^{-5}$, against
-$8\times10^{-4}$ for the model-error coefficient $\varepsilon$ at threshold; the trapezoid rule would need a spacing of
+$7\times10^{-4}$ for the relative systematic uncertainty $\epsilon$ in the $A_{ki}$ at threshold; the trapezoid rule would need a spacing of
 about 1~GeV near threshold to reach $10^{-3}$. Because the $a_i$ depend on $m$ only, the network is evaluated at the
 640 fixed nodes once per iteration, whatever the number of training rows in the batch, and each row only selects
 row $k$ of the table $A_{ki}$.
@@ -104,11 +104,11 @@ neural network model        & 1.598 & 1.088 & 1.072 \\
 \begin{tabular}{lccccc}
 \toprule
  & \multicolumn{3}{c}{s.d.\ of $Z$} & & $\langle Z^2\rangle$ by fifth of cancellation\\
-model-error term & all & 255--555 & $>555$ GeV & $|Z|<2$ & (strongest \dots\ weakest)\\
+systematic uncertainty & all & 255--555 & $>555$ GeV & $|Z|<2$ & (strongest \dots\ weakest)\\
 \midrule
 none                                      & 1.102 & 1.264 & 1.043 & 94.0\% & 1.82, 1.13, 1.07, 1.05, 1.01\\
-its own $\varepsilon(m)$                  & 1.009 & 1.015 & 1.007 & 95.3\% & 1.02, 1.00, 1.04, 1.04, 1.00\\
-the B-spline model's $\varepsilon(m)$       & 1.005 & 1.010 & 1.003 & 95.4\% & 0.99, 0.99, 1.04, 1.04, 1.00\\
+its own $\epsilon(m)$                  & 1.009 & 1.015 & 1.007 & 95.3\% & 1.02, 1.00, 1.04, 1.04, 1.00\\
+the B-spline model's $\epsilon(m)$       & 1.005 & 1.010 & 1.003 & 95.4\% & 0.99, 0.99, 1.04, 1.04, 1.00\\
 \bottomrule
 \end{tabular}
 \caption{Calibration of the neural network model on the test spectra (cf.\ table~\ref{tab:A:calibration}).}
@@ -129,26 +129,26 @@ neural network model. The network's value in the first bin is dominated by its o
 \label{fig:B:accuracy}
 \end{figure}
 
-\paragraph{Calibration and the model-error term.} The network has no fit uncertainty of its own; $Z$ is computed with the
-Poisson noise and a model-error term of the form~(\ref{eq:A:syst}), with $A_{ki}$ from the network and $\varepsilon(m)$
-determined on the held-out bins exactly as in appendix~\ref{app:A:syst}. Its $\varepsilon(m)$ agrees with the B-spline model's
+\paragraph{Calibration and the systematic uncertainty.} The network has no fit uncertainty of its own; $Z$ is computed with the
+Poisson noise and a systematic uncertainty of the form~(\ref{eq:A:syst}), with $A_{ki}$ from the network and $\epsilon(m)$
+determined on the held-out bins exactly as in appendix~\ref{app:A:syst}. Its $\epsilon(m)$ agrees with the B-spline model's
 to within 10\% over the whole range (0.073\% for both at 262~GeV; 0.258\% and 0.283\% at 600~GeV; 2.9\% for both at 1.45~TeV), and with
 either, $Z$ is calibrated at every degree of cancellation (table~\ref{tab:B:calibration}, figure~\ref{fig:B:calibration}).
-Two models built in entirely different ways need the same model-error term: it is a property of the POWHEG spectra, not of
+Two models built in entirely different ways need the same systematic uncertainty: it is a property of the POWHEG spectra, not of
 either model.
 
 \begin{figure}[!htbp]
 \centering
 \includegraphics[width=\textwidth]{fig_B_calibration.pdf}
-\caption{Left: the model-error coefficient $\varepsilon(m_{hh})$ of the two models, per bin (points) and in its smooth form
-(lines). Right: $\langle Z^2\rangle$ by fifth of the cancellation ratio, with and without the model-error term.}
+\caption{Left: the relative systematic uncertainty $\epsilon(m_{hh})$ in the $A_{ki}$ of the two models, per bin (points) and the fitted form
+(lines). Right: $\langle Z^2\rangle$ by fifth of the cancellation ratio, with and without the systematic uncertainty.}
 \label{fig:B:calibration}
 \end{figure}
 
 \paragraph{The density.} The two models can be compared at any $m_{hh}$, not only through bin integrals. On a 0.5~GeV grid from
 255 to 1455~GeV, at the 1,000 test points, the network's $d\sigma/dm_{hh}$ differs from the B-spline model's by a median of 0.31\%
 (0.16\% below 555~GeV), and equally at the bin centres and between them (0.31\% each); 91\% of the differences lie within the
-B-spline model's total $\pm1\sigma$ (fit uncertainty and model-error term) and 97\% within $\pm2\sigma$.
+B-spline model's total $\pm1\sigma$ (fit uncertainty and systematic uncertainty) and 97\% within $\pm2\sigma$.
 Just above threshold the agreement is weaker. Below 350~GeV the median difference is 0.34\%, comparable to the B-spline
 model's total uncertainty there (a median 0.59\% of the density), and 90\% of the differences lie within $\pm2\sigma$.
 There the differences oscillate on the scale of the bin width while the bin integrals agree (figure~\ref{fig:B:density}):
