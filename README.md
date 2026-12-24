@@ -4,6 +4,32 @@ Modeling the di-Higgs cross section as a function of the parameters of the Higgs
 **New here?** Open [`guide.html`](guide.html) in a browser (download it, or clone the repository): a one-page guide to what to read first, which notebooks to run in which order, and where everything lives.
 
 
+## I just want to use a model
+This downloads only the few files you need, not the whole repository, and checks that they work:
+
+```bash
+git clone --depth 1 --filter=blob:none --sparse https://github.com/hbprosper/dihiggs
+cd dihiggs
+python get_model.py spline
+```
+
+| __command__ | __model__ | __needs__ |
+| :--- | :--- | :--- |
+| `python get_model.py spline` | the B-spline model (**recommended**), in Python and C++ (also in ROOT) | NumPy, or a C++11 compiler |
+| `python get_model.py nn` | the neural network model, in Python | NumPy (not PyTorch) |
+
+Then see [`models/spline/README.md`](models/spline/README.md) or [`models/nn/README.md`](models/nn/README.md). In Python, for example:
+
+```python
+import sys; sys.path.append('models/spline')
+from dihiggs_spline import DiHiggsSpline
+
+model = DiHiggsSpline()
+sigma, sd = model.spectrum([1, 1, 0, 0, 0])      # the Standard Model: fb in 80 bins of 15 GeV
+```
+
+The rest of this page is for those who want to train the models or repeat the studies.
+
 ## Dependencies
 The notebooks, and `dihiggs` module, in this repository depend on one or more well-known
 well-engineered and Python modules.
@@ -43,7 +69,9 @@ The first code cell of each notebook clones this repository, installs the `dihig
 2. Training is much faster on a GPU: choose __Runtime > Change runtime type > GPU__.
 3. On Colab, the files written by `heft_prepare_data.ipynb` last only as long as the runtime; `heft_train.ipynb` uses the data files in the repository.
 
-## Using the model without PyTorch
+## Exporting the original bin-by-bin network
+This is for the original `HEFTNet` only. For the current models without PyTorch, see [`models/`](models/README.md).
+
 `heft_export.ipynb` (or `python -m dihiggs.convert runs/L1Loss/dihiggs_config.yaml --out exported`, run in `code/`) writes two self-contained copies of the trained model for colleagues who do not use PyTorch:
 
 | __folder__ | __the model__ | __needs__ |

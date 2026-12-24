@@ -102,6 +102,14 @@ def load_trained(config_file):
     with open(config_file) as f:
         cfg = yaml.safe_load(f)
 
+    # The exported copies implement HEFTNet, which gives the cross section per bin.
+    # The parameters of a density model (HEFTDensity) have the same names and would
+    # load without an error, but the exported model would be wrong.
+    if cfg.get('model', 'heftnet') == 'density':
+        raise ValueError(f'{config_file} is a density model (HEFTDensity), which dihiggs.convert '
+                         'cannot export; for a version without PyTorch see models/nn '
+                         '(written by code/make_models.py)')
+
     params_file = _resolve(cfg['file']['params'], config_file)
     state = torch.load(params_file, map_location='cpu', weights_only=True)
 
